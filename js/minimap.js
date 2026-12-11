@@ -39,10 +39,21 @@ function drawMini() {
   X.drawImage(MM.base, 0, 0);
   // budovy a jednotky (aspoň 2 body veľké, aby boli vidieť aj na obrovskej mape)
   const px = (S.mw + S.mh) / MM.W;   // koľko dlaždíc je 1 bod
-  for (const b of S.blds) { const s = BLD[b.type].s; X.fillStyle = S.pl[b.o].col; X.fillRect(b.x - px * .5, b.y - px * .5, Math.max(s, px * 2.5) , Math.max(s, px * 2.5)); }
+  for (const b of S.blds) if (b.o === 0 || seen(b.x + 1, b.y + 1)) { const s = BLD[b.type].s; X.fillStyle = S.pl[b.o].col; X.fillRect(b.x - px * .5, b.y - px * .5, Math.max(s, px * 2.5) , Math.max(s, px * 2.5)); }
   const us = Math.max(1, px * 1.6);
-  for (const u of S.units) { X.fillStyle = S.pl[u.o].col; X.fillRect(u.x - us / 2, u.y - us / 2, us, us); }
-  X.fillStyle = '#c8a26a'; for (const a of S.anim) if (!a.dead && a.o < 0) X.fillRect(a.x - us / 3, a.y - us / 3, us * .66, us * .66);
+  for (const u of S.units) if (!u.down && (u.o === 0 || visible(u.x, u.y))) { X.fillStyle = S.pl[u.o].col; X.fillRect(u.x - us / 2, u.y - us / 2, us, us); }
+  X.fillStyle = '#c8a26a'; for (const a of S.anim) if (!a.dead && a.o < 0 && visible(a.x, a.y)) X.fillRect(a.x - us / 3, a.y - us / 3, us * .66, us * .66);
+  X.fillStyle = '#ffd84a'; for (const t of S.tr) if (seen(t.x, t.y)) X.fillRect(t.x - us / 2, t.y - us / 2, us, us);
+  // hmla vojny
+  if (FOG) {
+    if (!MM.fog || MM.fog.width !== S.mw) { MM.fog = document.createElement('canvas'); MM.fog.width = S.mw; MM.fog.height = S.mh; MM.fogT = 0; }
+    if (performance.now() - (MM.fogT || 0) > 400) {
+      MM.fogT = performance.now(); const fx = MM.fog.getContext('2d'), d = fx.createImageData(S.mw, S.mh);
+      for (let i = 0; i < FOG.length; i++) d.data[i * 4 + 3] = FOG[i] ? (VIS[i] ? 0 : 95) : 255;
+      fx.putImageData(d, 0, 0);
+    }
+    X.drawImage(MM.fog, 0, 0);
+  }
   // čo práve vidíš na obrazovke
   const c = [toWorld(0, 0), toWorld(VW, 0), toWorld(VW, VH), toWorld(0, VH)];
   X.strokeStyle = '#fff'; X.lineWidth = px * 1.2; X.beginPath();

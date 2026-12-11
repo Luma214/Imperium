@@ -1,7 +1,7 @@
 // ===== Logika: osadníci, budovy, suroviny =====
 const ev = (type, d) => { if (window.gameEvent) gameEvent(type, d); };
 
-const pop = o => S.units.filter(u => u.o === o).length;
+const pop = o => S.units.filter(u => u.o === o && u.k !== 'exp').length;   // prieskumník sa nepočíta
 const cap = o => Math.min(POP_MAX, S.blds.reduce((a, b) => a + (b.o === o && b.done >= 1 ? (BLD[b.type].pop || 0) : 0), 0));
 const kindOf = t => t.t ? NODE[t.t].k : 'f';
 const rectDist = (u, x, y, s) => D(u.x, u.y, CL(u.x, x, x + s), CL(u.y, y, y + s));
@@ -26,7 +26,7 @@ function dropOf(u) {
 
 // ---------- pohyb po ceste ----------
 function follow(u, dt) {
-  const sp = VIL.speed * dt;
+  const sp = (u.k === 'exp' ? EXP.speed : VIL.speed) * dt;
   if (u.path && u.path.length) u.wp = ((u.wp || 0) + sp) % 1000;   // prejdená dráha – rytmus krokov
   while (u.path && u.path.length) {
     const [px, py] = u.path[0], d = D(u.x, u.y, px, py);
@@ -63,6 +63,8 @@ function setIdle(u) { u.prev = null; u.gk = null; u.hk = null; u.task = 'idle'; 
 // ---------- jeden osadník ----------
 function upUnit(u, dt) {
   u.moving = false; u.working = false;
+  if (u.k === 'exp') { expStep(u, dt); if (u.task !== 'move') return; }
+  if (u.task === 'treasure') { treasureStep(u, dt); return; }
   if (u.task === 'move') {
     if (!u.path) { u.path = pathToPoint(u, u.tx, u.ty); if (!u.path) { setIdle(u); return; } }
     follow(u, dt);
@@ -93,7 +95,7 @@ function upUnit(u, dt) {
   if (u.task === 'gather') {
     let t = BYID.get(u.tgt);
     if (t && !t.t && !t.an && (t.type !== 'farm' || t.done < 1)) t = null;
-    if (t && t.an && t.dead && t.food <= 0) t = null;
+    if (t && t.an && t.dead && !(t.food > 0)) { t = null; if (u.hk && ANIMAL[u.hk].guard) { setIdle(u); return; } }
     // surovina zmizla – nájdeme najbližšiu rovnakú s voľným miestom (po zvierati ďalšie zviera)
     if (!t) {
       const k = u.ck || 'f';
@@ -219,7 +221,14 @@ function untrain(o, b) { if (b && b.q > 0) { b.q--; if (!b.q) b.qt = 0; refund(o
 function cmdTarget(us, t) {
   // t = zdroj alebo budova
   for (const u of us) {
-    u.path = null; u.pk = null; u.fail = 0; u.gk = null;
+    u.path = null; u.pk = null; u.fail = 0; u.gk = null; u.trq = 0;
+    if (t.tr) { u.task = 'treasure'; u.tgt = t.id; continue; }
+    if (u.k === 'exp') {   // prieskumník: útok na zver, inak len dôjde k cieľu
+      if (u.down) continue;
+      if (t.an && !t.dead && ANIMAL[t.an].wild) { u.task = 'attack'; u.tgt = t.id; u.at = 0; }
+      else { const s = t.type ? BLD[t.type].s : 1; u.task = 'move'; u.tx = t.an ? t.x : t.x + s / 2; u.ty = t.an ? t.y + .8 : t.y + s + .5; }
+      continue;
+    }
     if (!t.t && t.done < 1) rememberWork(u); else u.prev = null;
     if (t.an) { u.task = 'gather'; u.tgt = t.id; u.ck = 'f'; u.hk = t.an; u.at = 0; }
     else if (t.t) { u.task = 'gather'; u.tgt = t.id; u.ck = NODE[t.t].k; }

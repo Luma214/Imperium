@@ -83,6 +83,7 @@ const VIL_FOOT = { stand: .57, walk: .46, carry: .48, chop: .5 };  // stred chod
 const VIL_HIP = .63;   // kde začínajú nohy (podiel výšky obrázka)
 const STEP_LEN = .5;   // dĺžka kroku v dlaždiciach
 function drawUnit(u, selected) {
+  if (u.k === 'exp') return drawExp(u, selected);
   const sx = isoX(u.x, u.y), sy = isoY(u.x, u.y) + 2;
   let pose = 'stand', rot = 0, bob = 0, legs = 1, walking = false;
   const t = NOW + u.anim;
@@ -118,6 +119,45 @@ function drawUnit(u, selected) {
   }
   ctx.restore();
   HIT.push({ o: u, x0: sx - 13, y0: sy - VH_PX - 4, x1: sx + 13, y1: sy + 5, unit: 1 });
+  if (u.hp < VIL.hp) bar(sx, sy - VH_PX - 9, 22, u.hp / VIL.hp, '#d84a3a');
+}
+// prieskumník: 3 obrázky (stojí, kráča, útočí), farba hráča = krúžok pod ním a pásik nad ním
+const EXP_FOOT = { stand: .5, walk: .5, attack: .36 };
+function drawExp(u, selected) {
+  const sx = isoX(u.x, u.y), sy = isoY(u.x, u.y) + 2, t = NOW + u.anim;
+  const pose = u.working ? 'attack' : u.moving ? (Math.floor(((u.wp || 0) / .45)) % 2 ? 'walk' : 'stand') : 'stand';
+  const base = IMG['exp_' + pose]; if (!base) return;
+  const h = EXP.h * (pose === 'attack' ? .95 : 1), im = spr('exp_' + pose, Math.round(base.width * h / base.height)); if (!im) return;
+  const bob = u.moving ? Math.abs(Math.sin((u.wp || 0) / .45 * Math.PI)) * 1.5 : u.working ? Math.max(0, Math.sin(t * 6)) * 1.2 : 0;
+  ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.beginPath(); ctx.ellipse(sx, sy, 9, 4, 0, 0, 7); ctx.fill();
+  ctx.strokeStyle = S.pl[u.o].col; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(sx, sy, 10, 4.5, 0, 0, 7); ctx.stroke();
+  if (selected) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.ellipse(sx, sy, 13, 6, 0, 0, 7); ctx.stroke(); }
+  ctx.save(); ctx.translate(sx, sy - bob); ctx.scale(u.dir < 0 ? -1 : 1, 1);
+  ctx.drawImage(im, -EXP_FOOT[pose] * im.dw, -im.dh, im.dw, im.dh); ctx.restore();
+  ctx.fillStyle = S.pl[u.o].col; ctx.fillRect(sx - 6, sy - EXP.h - 6, 12, 3);
+  HIT.push({ o: u, x0: sx - 14, y0: sy - EXP.h - 4, x1: sx + 14, y1: sy + 5, unit: 1 });
+  if (selected || u.hp < EXP.hp) bar(sx, sy - EXP.h - 12, 26, u.hp / EXP.hp, '#7fd35a');
+}
+// poklad
+function drawTreasure(t, selected) {
+  const sx = isoX(t.x, t.y), sy = isoY(t.x, t.y) + 6, im = spr('treasure' + t.v, 58); if (!im) return;
+  ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.beginPath(); ctx.ellipse(sx, sy - 3, 22, 7, 0, 0, 7); ctx.fill();
+  if (selected) { ctx.strokeStyle = '#f2c53d'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.ellipse(sx, sy - 3, 26, 9, 0, 0, 7); ctx.stroke(); }
+  ctx.drawImage(im, sx - im.dw / 2, sy - im.dh, im.dw, im.dh);
+  HIT.push({ o: t, x0: sx - 25, y0: sy - im.dh, x1: sx + 25, y1: sy + 4, unit: 1 });
+}
+// hmla vojny: neobjavené = čierne, objavené ale teraz nevidíš = stmavené
+function drawFog(x0, x1, y0, y1, onScr) {
+  if (!FOG) return;
+  const blk = new Path2D(), gry = new Path2D(), e = .03;
+  const dia = (p, x, y) => { p.moveTo(isoX(x - e, y - e), isoY(x - e, y - e)); p.lineTo(isoX(x + 1 + e, y - e), isoY(x + 1 + e, y - e)); p.lineTo(isoX(x + 1 + e, y + 1 + e), isoY(x + 1 + e, y + 1 + e)); p.lineTo(isoX(x - e, y + 1 + e), isoY(x - e, y + 1 + e)); p.closePath(); };
+  for (let y = Math.max(0, y0 - 3); y <= y1; y++) for (let x = Math.max(0, x0 - 3); x <= x1; x++) {
+    if (!onScr(x + .5, y + .5)) continue;
+    const i = x + y * S.mw;
+    if (!FOG[i]) dia(blk, x, y); else if (!VIS[i]) dia(gry, x, y);
+  }
+  ctx.fillStyle = 'rgba(8,10,6,.42)'; ctx.fill(gry);
+  ctx.fillStyle = '#07090a'; ctx.fill(blk);
 }
 
 // zviera: stojí / kráča (striedanie 2 obrázkov) / zabité
@@ -161,23 +201,25 @@ function draw() {
   }
   if (SET.grid) { ctx.strokeStyle = 'rgba(0,0,0,.12)'; ctx.lineWidth = .5; for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (onScr(x + .5, y + .5)) { diamond(x, y, 1, 1); ctx.stroke(); } }
   // farmy (ploché)
-  for (const b of S.blds) if (BLD[b.type].walk && onScr(b.x + 1, b.y + 1)) drawFarm(b);
+  for (const b of S.blds) if (BLD[b.type].walk && onScr(b.x + 1, b.y + 1) && (b.o === 0 || seen(b.x + 1, b.y + 1))) drawFarm(b);
   // výber pod objektmi
   const selObj = UI.sel.obj ? BYID.get(UI.sel.obj) : null;
-  if (selObj && !selObj.task && !selObj.an) {
+  if (selObj && !selObj.task && !selObj.an && !selObj.tr) {
     const s = selObj.type ? BLD[selObj.type].s : 1;
     ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.6; diamond(selObj.x, selObj.y, s, s); ctx.stroke();
   }
   // zoradenie podľa hĺbky
   const list = [];
-  for (const n of S.nodes) if (n.x >= x0 && n.x <= x1 && n.y >= y0 && n.y <= y1 && onScr(n.x + .5, n.y + .5)) list.push([n.x + n.y + 1, 0, n]);
-  for (const b of S.blds) if (!BLD[b.type].walk) { const s = BLD[b.type].s; if (onScr(b.x + s / 2, b.y + s / 2)) list.push([b.x + b.y + s, 1, b]); }
+  for (const n of S.nodes) if (n.x >= x0 && n.x <= x1 && n.y >= y0 && n.y <= y1 && onScr(n.x + .5, n.y + .5) && seen(n.x, n.y)) list.push([n.x + n.y + 1, 0, n]);
+  for (const b of S.blds) if (!BLD[b.type].walk) { const s = BLD[b.type].s; if (onScr(b.x + s / 2, b.y + s / 2) && (b.o === 0 || seen(b.x + s / 2, b.y + s / 2))) list.push([b.x + b.y + s, 1, b]); }
   const selU = new Set(UI.sel.units);
-  for (const u of S.units) if (onScr(u.x, u.y)) list.push([u.x + u.y, 2, u]);
-  for (const a of S.anim) if (onScr(a.x, a.y)) list.push([a.x + a.y - (a.dead ? .3 : 0), 3, a]);
+  for (const u of S.units) if (onScr(u.x, u.y) && !u.down && (u.o === 0 || visible(u.x, u.y))) list.push([u.x + u.y, 2, u]);
+  for (const a of S.anim) if (onScr(a.x, a.y) && (a.o === 0 || visible(a.x, a.y))) list.push([a.x + a.y - (a.dead ? .3 : 0), 3, a]);
+  for (const t of S.tr) if (onScr(t.x, t.y) && seen(t.x, t.y)) list.push([t.x + t.y - .2, 4, t]);
   list.sort((a, b) => a[0] - b[0]);
   const selId = UI.sel.obj;
-  for (const [, k, o] of list) k === 0 ? drawNode(o) : k === 1 ? drawBld(o) : k === 2 ? drawUnit(o, selU.has(o.id)) : drawAnimal(o, o.id === selId);
+  for (const [, k, o] of list) k === 0 ? drawNode(o) : k === 1 ? drawBld(o) : k === 2 ? drawUnit(o, selU.has(o.id)) : k === 3 ? drawAnimal(o, o.id === selId) : drawTreasure(o, o.id === selId);
+  drawFog(x0, x1, y0, y1, onScr);
   // zhromaždisko vybraného centra mesta (alebo pri jeho nastavovaní)
   const rtc = UI.rally ? BYID.get(UI.rally) : (selObj && selObj.type === 'tc' && selObj.o === 0 ? selObj : null);
   if (rtc && rtc.rally) drawRally(rtc);

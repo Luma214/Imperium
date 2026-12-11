@@ -12,7 +12,7 @@ function hitTest(sx, sy) {
   if (best) return best;
   // políčko pod prstom má prednosť pred vysokým obrázkom stromu za ním
   const w = toWorld(sx, sy), g = gAt(Math.floor(w.x), Math.floor(w.y));
-  if (g) return g;
+  if (g && (g.o === 0 || seen(w.x, w.y))) return g;
   for (let i = HIT.length - 1; i >= 0; i--) { const h = HIT[i]; if (!h.unit && ix >= h.x0 && ix <= h.x1 && iy >= h.y0 && iy <= h.y1) return h.o; }
   return null;
 }

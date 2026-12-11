@@ -21,18 +21,23 @@ function onTap(sx, sy) {
   if (UI.place) { const pv = placeView(); cam.x += (sx - pv.x) / cam.z; cam.y += (sy - pv.y) / cam.z; clampCam(); return; }
   const o = hitTest(sx, sy), us = selUnits(), now = performance.now();
   if (UI.rally) { setRally(o, sx, sy); return; }
+  if (o && o.tr) {                                      // poklad
+    if (us.length) { cmdTarget(us, o); setPing(o.x, o.y); msg(guardsOf(o).length ? 'Idú k pokladu – strážia ho!' : 'Idú zobrať poklad'); }
+    else selectObj(o);
+    return;
+  }
   if (o && o.an) {                                      // zviera
     const ok = o.dead || ANIMAL[o.an].wild || o.o === 0;
     if (us.length && ok) {
       cmdTarget(us, o); setPing(o.x, o.y);
-      msg(o.dead ? 'Spracúvajú: ' + ANIMAL[o.an].name : ANIMAL[o.an].wild ? 'Idú loviť: ' + ANIMAL[o.an].name : 'Idú zabiť: ' + ANIMAL[o.an].name);
+      msg(o.dead ? 'Spracúvajú: ' + ANIMAL[o.an].name : ANIMAL[o.an].guard ? 'Útočia na: ' + ANIMAL[o.an].name : ANIMAL[o.an].wild ? 'Idú loviť: ' + ANIMAL[o.an].name : 'Idú zabiť: ' + ANIMAL[o.an].name);
     } else selectObj(o);
     return;
   }
   if (o && o.task !== undefined) {                       // osadník
     if (o.o === 0) {
       if (UI.sel.units.length === 1 && UI.sel.units[0] === o.id && now - UI.lastTap < 450) {
-        const vis = S.units.filter(u => u.o === 0 && onScreen(u.x, u.y));
+        const vis = S.units.filter(u => u.o === 0 && u.k !== 'exp' && onScreen(u.x, u.y));
         selectUnits(vis); msg('Vybraní osadníci na obrazovke: ' + vis.length);
       } else selectUnits([o]);
       UI.lastTap = now;
@@ -100,10 +105,10 @@ function updatePlace() {
 function confirmPlace() {
   const p = UI.place; if (!p) return;
   // stavajú len vybraní osadníci; ak nikto nie je vybraný, zoberie sa len nečinný (pracujúcich nikdy neberieme)
-  let us = selUnits();
+  let us = selUnits().filter(u => u.k !== 'exp');
   if (!us.length) {
     let best = null, bd = 1e9;
-    for (const u of S.units) if (u.o === 0 && u.task === 'idle') { const d = D(u.x, u.y, p.x, p.y); if (d < bd) { bd = d; best = u; } }
+    for (const u of S.units) if (u.o === 0 && u.k !== 'exp' && u.task === 'idle') { const d = D(u.x, u.y, p.x, p.y); if (d < bd) { bd = d; best = u; } }
     if (best) us = [best];
   }
   if (!us.length) { msg('Najprv vyber osadníka, ktorý bude stavať'); return; }
@@ -129,12 +134,16 @@ function panelState() {
   if (us.length) return { k: 'units', us };
   const o = UI.sel.obj ? BYID.get(UI.sel.obj) : null;
   if (!o) { UI.sel.obj = 0; return { k: 'none' }; }
+  if (o.tr) return { k: 'tr', o };
   if (o.an) return { k: 'anim', o };
   if (o.task !== undefined) return { k: 'enemyUnit', o };
   if (o.t) return { k: 'node', o };
   return { k: 'bld', o };
 }
 function taskTxt(u) {
+  if (u.down) return 'Padol – vráti sa o ' + Math.ceil(u.down) + ' s';
+  if (u.task === 'attack') { const a = BYID.get(u.tgt); return 'Bojuje' + (a && a.an ? ': ' + ANIMAL[a.an].name : ''); }
+  if (u.task === 'treasure') return 'Ide k pokladu';
   if (u.task === 'gather') { const t = BYID.get(u.tgt); return t && t.an ? (t.dead ? 'Spracúva: ' : ANIMAL[t.an].wild ? 'Loví: ' : 'Ide zabiť: ') + ANIMAL[t.an].name : t && !t.t ? 'Obrába farmu' : 'Zbiera ' + RES[u.ck || 'f'].name; }
   if (u.task === 'build') { const b = BYID.get(u.tgt); return b ? 'Stavia: ' + BLD[b.type].name : 'Stavia'; }
   if (u.task === 'move') return 'Ide';
@@ -146,9 +155,9 @@ function drawPanel() {
   const st = panelState();
   let info = '', sig = st.k, acts = [];
   if (st.k === 'none') {
-    const idle = S.units.filter(u => u.o === 0 && u.task === 'idle').length;
+    const idle = S.units.filter(u => u.o === 0 && u.k !== 'exp' && u.task === 'idle').length;
     info = `<img class="por" src="assets/ic_tc.png"><div class="pt"><b>${PROFILE_NAME()}</b><small>Ťukni na osadníka a potom na strom, kameň, zlato alebo kríky. Dvojité ťuknutie = všetci na obrazovke.</small></div>`;
-    acts = [['idle', icon('ic_vil'), 'Nečinný', idle ? idle + '×' : '–'], ['all', icon('ic_vil'), 'Všetci', 'osadníci'], ['home', icon('ic_tc'), 'Centrum', 'ukáž']];
+    acts = [['idle', icon('ic_vil'), 'Nečinný', idle ? idle + '×' : '–'], ['all', icon('ic_vil'), 'Všetci', 'osadníci'], ['exp', icon('ic_exp'), 'Prieskumník', 'ukáž'], ['home', icon('ic_tc'), 'Centrum', 'ukáž']];
     sig += idle > 0;
   } else if (st.k === 'place') {
     const d = BLD[UI.place.type], ok = canPlace(UI.place.type, UI.place.x, UI.place.y);
@@ -159,14 +168,18 @@ function drawPanel() {
     acts = [['rallyx', '✕', 'Zrušiť', '']];
   } else if (st.k === 'units') {
     const us = st.us;
-    if (us.length === 1) {
+    const vils = us.filter(u => u.k !== 'exp');
+    if (us.length === 1 && us[0].k === 'exp') {
+      const u = us[0];
+      info = `<img class="por" src="assets/ic_exp.png"><div class="pt"><b>${EXP.name}</b><small>${taskTxt(u)} · životy ${Math.ceil(u.hp)}/${EXP.hp} · ťukni na poklad alebo šelmu</small>${barHtml(u.hp / EXP.hp, '#7fd35a')}</div>`;
+    } else if (us.length === 1) {
       const u = us[0], b = u.task === 'build' ? BYID.get(u.tgt) : null;
-      info = `<img class="por" src="assets/ic_vil.png"><div class="pt"><b>${VIL.name}</b><small>${taskTxt(u)}</small>${b ? barHtml(b.done) : ''}</div>`;
+      info = `<img class="por" src="assets/ic_vil.png"><div class="pt"><b>${VIL.name}</b><small>${taskTxt(u)}${u.hp < VIL.hp ? ` · životy ${Math.ceil(u.hp)}/${VIL.hp}` : ''}</small>${b ? barHtml(b.done) : ''}</div>`;
     } else {
       const c = {}; for (const u of us) { const t = taskTxt(u); c[t] = (c[t] || 0) + 1; }
       info = `<img class="por" src="assets/ic_vil.png"><div class="pt"><b>Osadníci ×${us.length}</b><small>${Object.keys(c).map(k => k + ' ' + c[k]).join(' · ')}</small></div>`;
     }
-    acts = BUILD_MENU.map(t => ['b:' + t, icon(bldIcon(t)), BLD[t].name, BLD[t].lock ? BLD[t].lock : costHtml(BLD[t].cost), BLD[t].lock ? 'lock' : canPay(0, BLD[t].cost) ? '' : 'poor']);
+    acts = !vils.length ? [] : BUILD_MENU.map(t => ['b:' + t, icon(bldIcon(t)), BLD[t].name, BLD[t].lock ? BLD[t].lock : costHtml(BLD[t].cost), BLD[t].lock ? 'lock' : canPay(0, BLD[t].cost) ? '' : 'poor']);
     acts.push(['stop', '✋', 'Zastaviť', ''], ['desel', '✕', 'Zrušiť výber', '']);
     sig += acts.map(a => a[4]).join();
   } else if (st.k === 'node') {
@@ -178,9 +191,13 @@ function drawPanel() {
     const a = st.o, d = ANIMAL[a.an], who = a.o < 0 ? 'Divá zver' : a.o === 0 ? 'Tvoje zviera' : S.pl[a.o].name;
     let sub, bar = '';
     if (a.dead) { sub = `Ulovené · jedlo ${Math.ceil(a.food)}/${d.wild ? d.food : Math.round(d.max)} · Zberači ${workers(a).length}/${d.slots}`; bar = barHtml(a.food / (d.wild ? d.food : d.max), '#e9a35a'); }
+    else if (d.guard) { sub = `${a.trs ? 'Strážca pokladu' : 'Divá šelma'} · životy ${Math.ceil(a.hp)}/${d.hp} · napadne každého pri poklade`; bar = barHtml(a.hp / d.hp, '#d84a3a'); }
     else if (d.wild) { sub = `${who} · jedlo ${d.food} · Vyber osadníkov a ťukni naň – zastrelia ho`; bar = a.hp < d.hp ? barHtml(a.hp / d.hp, '#d84a3a') : ''; }
     else { sub = `${who} · jedlo ${Math.floor(a.food)}/${d.max}` + (a.food >= d.max ? ' · vykŕmené' : ' · priberá (pri ohrade rýchlejšie)'); bar = barHtml(a.food / d.max, '#e9a35a'); }
     info = `<img class="por" src="assets/${a.an}_${a.dead ? 'dead' : 'stand'}.png"><div class="pt"><b>${d.name}</b><small>${sub}</small>${bar}</div>`;
+  } else if (st.k === 'tr') {
+    const t = st.o, g = guardsOf(t), c = {}; g.forEach(a => c[ANIMAL[a.an].name] = (c[ANIMAL[a.an].name] || 0) + 1);
+    info = `<img class="por" src="assets/treasure${t.v}.png"><div class="pt"><b>Poklad</b><small>${icon(RES[t.k].icon, 'ri')}${t.n} ${RES[t.k].name} · ${g.length ? 'strážia ho: ' + Object.keys(c).map(k => c[k] + '× ' + k).join(', ') : 'nestrážený'} · pošli prieskumníka</small></div>`;
   } else if (st.k === 'enemyUnit') {
     info = `<img class="por" src="assets/ic_vil.png"><div class="pt"><b>${VIL.name}</b><small>${S.pl[st.o.o].name}</small></div>`;
   } else {
@@ -229,10 +246,11 @@ $('pact').addEventListener('click', e => {
   else if (a === 'untra') untrainAnimal(0, o);
   else if (a === 'cancelb') { if (o) { cancelBuilding(o); selectObj(null); msg('Stavba zrušená, suroviny vrátené'); } }
   else if (a === 'idle') {
-    const id = S.units.filter(u => u.o === 0 && u.task === 'idle');
+    const id = S.units.filter(u => u.o === 0 && u.k !== 'exp' && u.task === 'idle');
     if (!id.length) { msg('Všetci pracujú'); return; }
     const u = id[(UI.idleI = (UI.idleI || 0) + 1) % id.length]; selectUnits([u]); centerCam(u.x, u.y);
-  } else if (a === 'all') { const all = S.units.filter(u => u.o === 0); selectUnits(all); msg('Vybraní všetci osadníci: ' + all.length); }
+  } else if (a === 'all') { const all = S.units.filter(u => u.o === 0 && u.k !== 'exp'); selectUnits(all); msg('Vybraní všetci osadníci: ' + all.length); }
+  else if (a === 'exp') { const e = S.units.find(u => u.o === 0 && u.k === 'exp'); if (e) { selectUnits([e]); if (!e.down) centerCam(e.x, e.y); else msg(taskTxt(e)); } }
   else if (a === 'home') { const tc = S.blds.find(b => b.o === 0 && b.type === 'tc'); if (tc) { centerCam(tc.x + 1.5, tc.y + 1.5); selectObj(tc); } }
   UI.sig = ''; drawPanel();
 });

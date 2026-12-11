@@ -1,5 +1,5 @@
 // ===== Imperium: Zrod Ríše – dáta hry (ceny, budovy, suroviny, tituly) =====
-const VERZIA = '0.5b';
+const VERZIA = '0.5c';
 
 // Izometrická dlaždica 2:1
 const TW = 64, TH = 32;
@@ -55,13 +55,28 @@ const BUILD_MENU = ['house', 'farm', 'pen', 'tc', 'barracks', 'market', 'tower_w
 const ANIMAL = {
   deer:  { name: 'Jeleň', wild: 1, hp: 36, food: 400, speed: 2.2, wander: .6, h: 46, slots: 5, rate: 'hunt' },
   sheep: { name: 'Ovca',  hp: 7,  food: 100, max: 300, fat: .1, cost: { f: 100 }, time: 15, speed: .9, wander: .4, h: 26, slots: 5, rate: 'herd' },
+  wolf:  { name: 'Vlk',    wild: 1, guard: 1, hp: 80,  dmg: 6,  rof: 1.5, speed: 2.6, wander: .5, h: 30, slots: 1 },
+  bear:  { name: 'Medveď', wild: 1, guard: 1, hp: 220, dmg: 14, rof: 2,   speed: 2.0, wander: .4, h: 40, slots: 1 },
   cow:   { name: 'Krava', hp: 14, food: 200, max: 600, fat: .2, cost: { f: 200 }, time: 20, speed: .8, wander: .35, h: 34, slots: 5, rate: 'herd' }
 };
+// strážcovia pokladov (AoE3): napadnú každého, kto príde k pokladu, prenasledujú kúsok a vrátia sa
+const GUARD = { aggro: 4.5, leash: 8 };
+// Prieskumník: nemôže zbierať ani stavať, zbiera poklady, bojuje so strážcami. Keď padne, vráti sa do centra o 60 s.
+const EXP = { name: 'Prieskumník', hp: 300, dmg: 15, rof: 1.5, range: 1.2, speed: 2.6, regen: 1, revive: 60, los: 10, h: 46 };
+// Poklady: odmena podľa stupňa (1–4) a strážcovia
+const TREAS = [
+  null,
+  { guards: ['wolf', 'wolf'],          n: [100, 140] },
+  { guards: ['wolf', 'wolf', 'wolf'],  n: [150, 200] },
+  { guards: ['bear'],                  n: [200, 260] },
+  { guards: ['bear', 'wolf', 'wolf'],  n: [300, 400] }
+];
+const LOS = { vil: 6, tc: 10, bld: 5 };   // dohľad (hmla vojny) v dlaždiciach
 const PEN_FAT = 5;         // pri ohrade priberajú 5× rýchlejšie
 const HUNT = { range: 3, dmg: 12, rof: 1.5 };   // osadník strieľa na zver (útok 3 × 4 proti zveri)
 
 // Osadník
-const VIL = { cost: { f: 100 }, time: 25, speed: 1.6, name: 'Osadník', icon: 'ic_vil' };
+const VIL = { cost: { f: 100 }, time: 25, hp: 150, speed: 1.6, name: 'Osadník', icon: 'ic_vil' };
 const POP_MAX = 100;
 const START_VIL = 5;  // osadníci na začiatku
 
@@ -72,7 +87,7 @@ const xpNeed = l => 100 + 60 * l;            // XP potrebné z úrovne l na l+1
 const titleOf = l => TITLES[Math.min(TITLES.length - 1, Math.floor(l / 3))] + ' ' + ['I', 'II', 'III'][l % 3];
 
 // XP za činy
-const XP = { res: 0.1, build: 10, vil: 5, win: 200 };
+const XP = { res: 0.1, build: 10, vil: 5, win: 200, treasure: 25, guard: 5 };
 
 // Zoznam všetkých obrázkov v assets/
 const ASSETS = [
@@ -82,7 +97,9 @@ const ASSETS = [
   'vil_stand', 'vil_walk', 'vil_chop', 'vil_carry',
   'ic_food', 'ic_wood', 'ic_stone', 'ic_gold', 'ic_house', 'ic_farm', 'ic_tc', 'ic_vil',
   'deer_stand', 'deer_walk', 'deer_dead', 'cow_stand', 'cow_walk', 'cow_dead', 'sheep_stand', 'sheep_walk', 'sheep_dead',
-  'pen', 'ic_pen', 'ic_meat'
+  'pen', 'ic_pen', 'ic_meat',
+  'wolf_stand', 'wolf_walk', 'wolf_attack', 'wolf_dead', 'bear_stand', 'bear_walk', 'bear_attack', 'bear_dead',
+  'exp_stand', 'exp_walk', 'exp_attack', 'ic_exp', 'treasure1', 'treasure2', 'treasure3', 'treasure4'
 ];
 
 // pomocné funkcie

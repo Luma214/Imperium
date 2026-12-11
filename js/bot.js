@@ -3,7 +3,7 @@ function bot(o) {
   const pl = S.pl[o], r = pl.res;
   const tc = S.blds.find(b => b.o === o && b.type === 'tc' && b.done >= 1);
   if (!tc) return;
-  const my = S.units.filter(u => u.o === o);
+  const my = S.units.filter(u => u.o === o && u.k !== 'exp');
   const farms = S.blds.filter(b => b.o === o && b.type === 'farm');
   const busy = S.blds.some(b => b.o === o && b.done < 1);
   const cx = tc.x + 1.5, cy = tc.y + 1.5;

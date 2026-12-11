@@ -3,7 +3,7 @@
 
 function addAnimal(an, x, y, o = -1, hd = 0) {
   const d = ANIMAL[an];
-  const a = { id: S.id++, an, o, x, y, hp: d.hp, food: d.food, dead: 0, hd, hx: x, hy: y, tx: x, ty: y, wt: R(0, 8), fl: 0, dir: Math.random() < .5 ? 1 : -1, anim: R(0, 5) };
+  const a = { id: S.id++, an, o, x, y, hp: d.hp, food: d.food || 0, dead: 0, hd, hx: x, hy: y, tx: x, ty: y, wt: R(0, 8), fl: 0, dir: Math.random() < .5 ? 1 : -1, anim: R(0, 5) };
   S.anim.push(a); BYID.set(a.id, a);
   return a;
 }
@@ -51,10 +51,15 @@ function upAnimals(dt) {
     S.anim.filter(a => a.o === b.o && !a.dead && D(a.x, a.y, cx, cy) < 5)
       .sort((p, q) => D(p.x, p.y, cx, cy) - D(q.x, q.y, cx, cy)).slice(0, BLD.pen.fatten).forEach(a => fast.add(a.id));
   }
-  for (const a of S.anim) {
+  for (let i = S.anim.length - 1; i >= 0; i--) {
+    const a = S.anim[i], d = ANIMAL[a.an];
     a.moving = false;
+    if (d.guard) {   // strážcovia pokladov – mŕtvi po 20 s zmiznú
+      if (a.dead) { a.rot = (a.rot || 0) + dt; if (a.rot > 20) removeAnimal(a); }
+      else guardStep(a, d, dt);
+      continue;
+    }
     if (a.dead) continue;
-    const d = ANIMAL[a.an];
     if (!d.wild && a.food < d.max) a.food = Math.min(d.max, a.food + d.fat * (fast.has(a.id) ? PEN_FAT : 1) * dt);
     if (a.fl > 0) { a.fl -= dt; a.moving = stepAnimal(a, d.speed, dt); continue; }
     a.wt -= dt;
@@ -69,7 +74,8 @@ function upAnimals(dt) {
 // zásah: jeleň uteká (aj celé stádo kúsok), pri 0 životoch padne
 function hitAnimal(a, dmg, u) {
   a.hp -= dmg;
-  if (a.hp <= 0) { killAnimal(a); return; }
+  if (a.hp <= 0) { killAnimal(a); if (ANIMAL[a.an].guard) ev('guard', { o: u.o, an: a.an }); return; }
+  if (ANIMAL[a.an].guard) { a.tg = u.id; return; }   // strážca sa bráni
   for (const b of S.anim) if (!b.dead && ANIMAL[b.an].wild && (b === a || (b.hd && b.hd === a.hd && D(a.x, a.y, b.x, b.y) < 6))) {
     const dx = b.x - u.x, dy = b.y - u.y, l = Math.hypot(dx, dy) || 1, r = R(2.5, 4);
     b.tx = CL(b.x + dx / l * r, 1, S.mw - 1); b.ty = CL(b.y + dy / l * r, 1, S.mh - 1); b.fl = 1.6;

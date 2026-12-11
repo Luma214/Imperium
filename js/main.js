@@ -2,14 +2,17 @@
 window.PAUSED = false;
 const SAVE_KEY = 'imperium2';
 
-function save() { if (!S) return; try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) { } }
+function save() { if (!S) return; fogSave(); try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) { } }
 function hasSave() { try { const j = localStorage.getItem(SAVE_KEY); return !!j && JSON.parse(j).v === 2; } catch (e) { return false; } }
 function loadGame() {
   try {
     const j = localStorage.getItem(SAVE_KEY); if (!j) return false;
     const s = JSON.parse(j); if (s.v !== 2) return false;
     S = s; migrate(); rebuildGrid(); if (!S.ver) { groupMines(); S.ver = 1; }
-    if (S.ver < 2) { S.anim = []; spawnDeer(S.blds.filter(b => b.type === 'tc').sort((a, b) => a.o - b.o).slice(0, S.pl.length).map(b => [b.x, b.y])); S.ver = 2; } UI.sel = { units: [], obj: 0 }; UI.place = null; focusHome(); return true;
+    if (S.ver < 3) { S.tr = S.tr || []; for (const u of S.units) if (u.hp == null) u.hp = VIL.hp; }
+    if (S.ver < 2) { S.anim = []; spawnDeer(S.blds.filter(b => b.type === 'tc').sort((a, b) => a.o - b.o).slice(0, S.pl.length).map(b => [b.x, b.y])); S.ver = 2; }
+    if (S.ver < 3) { const bs = S.blds.filter(b => b.type === 'tc').sort((a, b) => a.o - b.o).slice(0, S.pl.length); bs.forEach(b => addExplorer(b.o, b.x + 3.5, b.y + 3.5)); spawnTreasures(bs.map(b => [b.x, b.y])); S.ver = 3; }
+    fogInit(); UI.sel = { units: [], obj: 0 }; UI.place = null; focusHome(); return true;
   } catch (e) { return false; }
 }
 // staré uloženie (v0.4) -> v0.5a
@@ -21,7 +24,7 @@ function migrate() {
   for (const b of S.blds) if (typeof b.rally === 'number') b.rally = { id: b.rally };
 }
 function startGame(opts) {
-  newWorld(opts || {}); UI.sel = { units: [], obj: 0 }; UI.place = null;
+  newWorld(opts || {}); fogInit(); UI.sel = { units: [], obj: 0 }; UI.place = null;
   focusHome(); save(); if (window.gameEvent) gameEvent('start', S);
 }
 function focusHome() {
@@ -31,11 +34,12 @@ function focusHome() {
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
 
-let last = performance.now(), mmT = 0, botT = 0, saveT = 0, uiT = 0;
+let fogT = 0, last = performance.now(), mmT = 0, botT = 0, saveT = 0, uiT = 0;
 function step(dt) {
   S.time += dt;
   for (const u of S.units) upUnit(u, dt);
   upBlds(dt); upPens(dt); upAnimals(dt);
+  if ((fogT += dt) > .25) { fogT = 0; fogUpdate(); }
   if ((botT += dt) > 1.5) { botT = 0; S.pl.forEach((p, o) => { if (p.bot) bot(o); }); }
 }
 function loop(now) {

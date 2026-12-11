@@ -22,6 +22,7 @@ function rebuildGrid() {
   for (const b of S.blds) { stampBld(b); BYID.set(b.id, b); }
   for (const u of S.units) BYID.set(u.id, u);
   for (const a of (S.anim || [])) BYID.set(a.id, a);
+  for (const t of (S.tr || [])) BYID.set(t.id, t);
 }
 function stampBld(b, clear) {
   GRIDV++;
@@ -65,7 +66,7 @@ function removeBld(b) {
   stampBld(b, true); BYID.delete(b.id);
 }
 function addUnit(o, x, y) {
-  const u = { id: S.id++, o, x, y, task: 'idle', tgt: 0, carry: 0, ck: null, t: 0, tx: 0, ty: 0, path: null, dir: 1, anim: R(0, 5) };
+  const u = { id: S.id++, o, x, y, hp: VIL.hp, task: 'idle', tgt: 0, carry: 0, ck: null, t: 0, tx: 0, ty: 0, path: null, dir: 1, anim: R(0, 5) };
   S.units.push(u); BYID.set(u.id, u);
   return u;
 }
@@ -96,8 +97,8 @@ function forest(x, y, n, r) {
 function newWorld(opts) {
   const mw = opts.size || 96, mh = mw, players = opts.players || 2;
   S = {
-    v: 2, ver: 2, id: 1, mw, mh, mode: opts.mode || 'dobyvatel', time: 0,
-    nodes: [], blds: [], units: [], anim: [], ground: [],
+    v: 2, ver: 3, id: 1, mw, mh, mode: opts.mode || 'dobyvatel', time: 0,
+    nodes: [], blds: [], units: [], anim: [], tr: [], ground: [],
     pl: [], stats: { gathered: { f: 0, w: 0, s: 0, g: 0 }, built: 0, trained: 0 }
   };
   G = new Array(mw * mh).fill(null); BYID = new Map();
@@ -117,6 +118,7 @@ function newWorld(opts) {
     S.pl.push({ col: PCOL[o], name: PNAME[o], bot: o > 0, res: { f: 200, w: 200, s: 100, g: 100 } });
     addBld(o, 'tc', x, y, true);
     for (let i = 0; i < START_VIL; i++) addUnit(o, x + .4 + (i % 3) * .9, y + 3.5 + Math.floor(i / 3) * .8);
+    addExplorer(o, x + 3.5, y + 3.5);
   });
   // pri každej základni rovnaké suroviny (smerom do stredu mapy): kríky, 2 lesíky, 1 kameňolom, 2 zlaté bane
   bases.forEach(([x, y]) => {
@@ -146,6 +148,7 @@ function newWorld(opts) {
   }
   // stáda jeleňov
   spawnDeer(bases);
+  spawnTreasures(bases);
 }
 // baňa / lom = 3 políčka vedľa seba, nikdy sa neminú
 // všetky 3 políčka majú spoločné číslo skupiny „g“ – limit 10 osadníkov platí pre celú baňu
