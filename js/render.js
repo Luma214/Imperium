@@ -58,6 +58,7 @@ function drawBld(b) {
   if (b.done < 1) bar(sx, y0 - 4, Math.min(60, im.dw * .5), b.done);
   else if (b.q > 0) bar(sx, y0 - 4, 50, b.qt / VIL.time, '#7fd35a');
   else if (b.pq && b.pq.length) bar(sx, y0 - 4, 50, b.qt / ANIMAL[b.pq[0]].time, '#7fd35a');
+  if (b.rs && b.done >= 1) bar(sx, y0 - 11, 50, b.rt / (b.rs === 'age' ? AGE_UP[plOf(b.o).age + 1].time : TECH[b.rs].time), '#5ab0f2');
 }
 function flag(x, y, col) {
   ctx.strokeStyle = '#3b2814'; ctx.lineWidth = 1.5;

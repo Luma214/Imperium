@@ -1,5 +1,5 @@
 // ===== Imperium: Zrod Ríše – dáta hry (ceny, budovy, suroviny, tituly) =====
-const VERZIA = '0.5c';
+const VERZIA = '0.5d';
 
 // Izometrická dlaždica 2:1
 const TW = 64, TH = 32;
@@ -42,13 +42,14 @@ const BLD = {
   pen:      { name: 'Ohrada', s: 3, cost: { w: 200 }, time: 30, imgs: ['pen'], icon: 'ic_pen', w: 1.05, fatten: 10,
               desc: 'Trénuje ovce a kravy. Pri ohrade priberajú rýchlejšie (naraz 10 zvierat).' },
   barracks: { name: 'Kasárne', s: 3, lock: 'v0.6', imgs: ['barracks'], w: 1.1 },
-  market:   { name: 'Trh', s: 3, lock: 'v0.7', imgs: ['market'], w: 1.1 },
+  market:   { name: 'Trh', s: 3, cost: { w: 350 }, time: 45, imgs: ['market'], icon: 'market', w: 1.1,
+              desc: 'Výmena surovín za zlato a hospodárske vylepšenia.' },
   tower_wood:  { name: 'Drevená veža', s: 1, lock: 'v0.8', imgs: ['tower_wood'], w: 1.3 },
   tower_stone: { name: 'Kamenná veža', s: 2, lock: 'v0.8', imgs: ['tower_stone'], w: 0.8 }
 };
 // Veľkosti mapy (dlaždice na stranu)
 const MAP_SIZES = [[64, 'Malá'], [96, 'Stredná'], [144, 'Veľká'], [216, 'Obrovská']];
-const BUILD_MENU = ['house', 'farm', 'pen', 'tc', 'barracks', 'market', 'tower_wood', 'tower_stone'];
+const BUILD_MENU = ['house', 'farm', 'pen', 'market', 'tc', 'barracks', 'market', 'tower_wood', 'tower_stone'];
 
 // Zvieratá. h = výška obrázka v bodoch, food = jedlo (pri domácich na začiatku), max = po vykŕmení
 // fat = priberanie za sekundu (pri ohrade ×5), slots = koľko osadníkov naraz spracúva zabité zviera
@@ -71,6 +72,19 @@ const TREAS = [
   { guards: ['bear'],                  n: [200, 260] },
   { guards: ['bear', 'wolf', 'wolf'],  n: [300, 400] }
 ];
+// Veky (ako AoE3). Postup sa skúma v centre mesta.
+const AGES = ['', 'Objaviteľský vek', 'Koloniálny vek', 'Pevnostný vek', 'Priemyselný vek', 'Imperiálny vek'];
+const AGE_UP = [null, null, { cost: { f: 800 }, time: 40 }];   // ďalšie veky sa doplnia
+// Vylepšenia: b = budova, age = od ktorého veku, eff = o koľko rýchlejší zber (0.1 = +10 %)
+const TECH = {
+  dogs:   { name: 'Lovecké psy',      b: 'market', age: 1, cost: { f: 100, w: 100 }, time: 30, eff: { hunt: .1 }, desc: 'Lov a spracovanie zveri +10 %' },
+  saw:    { name: 'Rámová píla',      b: 'market', age: 1, cost: { f: 150, w: 150 }, time: 30, eff: { tree: .1 }, desc: 'Rúbanie dreva +10 %' },
+  placer: { name: 'Ryžovanie zlata',  b: 'market', age: 1, cost: { f: 150, w: 150 }, time: 30, eff: { gold: .1 }, desc: 'Ťažba zlata +10 %' },
+  chisel: { name: 'Kamenárske dláta', b: 'market', age: 1, cost: { f: 150, w: 150 }, time: 30, eff: { stone: .1 }, desc: 'Ťažba kameňa +10 %' },
+  basket: { name: 'Zberačské koše',   b: 'market', age: 1, cost: { w: 100, g: 50 },  time: 25, eff: { berry: .1 }, desc: 'Zber bobúľ +10 %' }
+};
+// Trh: cena za 100 kusov v zlate. Nákup zdraží, predaj zlacní, ceny sa pomaly vracajú k 100.
+const MARKET = { base: 100, step: 5, sell: .7, min: 30, max: 400, back: .5 };
 const LOS = { vil: 6, tc: 10, bld: 5 };   // dohľad (hmla vojny) v dlaždiciach
 const PEN_FAT = 5;         // pri ohrade priberajú 5× rýchlejšie
 const HUNT = { range: 3, dmg: 12, rof: 1.5 };   // osadník strieľa na zver (útok 3 × 4 proti zveri)

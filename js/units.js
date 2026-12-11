@@ -130,7 +130,8 @@ function upUnit(u, dt) {
       u.tried = 0; u.ck = kindOf(t); u.working = true;
       if (t.t) face(u, sp[2].x + .5, sp[2].y + .5); else if (t.an) face(u, t.x, t.y); else if (Math.random() < dt * .3) u.dir = -u.dir;
       // AoE3: bez nosenia – kus ide hneď do zásob
-      u.t += dt * GATHER[t.t ? NODE[t.t].rate : t.an ? ANIMAL[t.an].rate : 'farm'];
+      const rk = t.t ? NODE[t.t].rate : t.an ? ANIMAL[t.an].rate : 'farm';
+      u.t += dt * GATHER[rk] * gMul(u.o, rk);
       if (u.t >= 1) {
         let n = Math.floor(u.t); u.t -= n;
         if (t.t && !NODE[t.t].inf) { n = Math.min(n, t.a); t.a -= n; }

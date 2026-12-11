@@ -63,6 +63,8 @@ window.gameEvent = (type, d) => {
   else if (type === 'trained' && d.o === 0) { T.trained++; addXP(XP.vil); }
   else if (type === 'treasure' && d.o === 0) { T.treasures = (T.treasures || 0) + 1; addXP(XP.treasure); }
   else if (type === 'guard' && d.o === 0) { addXP(XP.guard); }
+  else if (type === 'age' && d.o === 0) { T.age = Math.max(T.age || 1, d.age); addXP(100); }
+  else if (type === 'tech' && d.o === 0) { addXP(15); }
   else if (type === 'start') { T.games++; }
 };
 

@@ -115,7 +115,7 @@ function newWorld(opts) {
   const m = Math.round(Math.max(7, mw * .09)), corners = [[m, m], [mw - m - 3, mh - m - 3], [mw - m - 3, m], [m, mh - m - 3]];
   const bases = corners.slice(0, players);
   bases.forEach(([x, y], o) => {
-    S.pl.push({ col: PCOL[o], name: PNAME[o], bot: o > 0, res: { f: 200, w: 200, s: 100, g: 100 } });
+    S.pl.push({ col: PCOL[o], name: PNAME[o], bot: o > 0, res: { f: 200, w: 200, s: 100, g: 100 }, age: 1, tech: {}, mkt: { f: 100, w: 100, s: 100 } });
     addBld(o, 'tc', x, y, true);
     for (let i = 0; i < START_VIL; i++) addUnit(o, x + .4 + (i % 3) * .9, y + 3.5 + Math.floor(i / 3) * .8);
     addExplorer(o, x + 3.5, y + 3.5);

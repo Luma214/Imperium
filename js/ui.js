@@ -156,7 +156,7 @@ function drawPanel() {
   let info = '', sig = st.k, acts = [];
   if (st.k === 'none') {
     const idle = S.units.filter(u => u.o === 0 && u.k !== 'exp' && u.task === 'idle').length;
-    info = `<img class="por" src="assets/ic_tc.png"><div class="pt"><b>${PROFILE_NAME()}</b><small>Ťukni na osadníka a potom na strom, kameň, zlato alebo kríky. Dvojité ťuknutie = všetci na obrazovke.</small></div>`;
+    info = `<img class="por" src="assets/ic_tc.png"><div class="pt"><b>${PROFILE_NAME()} · ${AGES[plOf(0).age]}</b><small>Ťukni na osadníka a potom na strom, kameň, zlato alebo kríky. Dvojité ťuknutie = všetci na obrazovke.</small></div>`;
     acts = [['idle', icon('ic_vil'), 'Nečinný', idle ? idle + '×' : '–'], ['all', icon('ic_vil'), 'Všetci', 'osadníci'], ['exp', icon('ic_exp'), 'Prieskumník', 'ukáž'], ['home', icon('ic_tc'), 'Centrum', 'ukáž']];
     sig += idle > 0;
   } else if (st.k === 'place') {
@@ -208,7 +208,22 @@ function drawPanel() {
       sub = `Obyvatelia ${pop(b.o)}/${cap(b.o)}` + (b.q ? ` · v rade ${b.q}` + (b.wait ? ' · <span class=no>málo miesta!</span>' : '') : '');
       if (b.q) extra = barHtml(b.qt / VIL.time, '#7fd35a');
       if (mine) acts = [['train', icon('ic_vil'), 'Osadník', costHtml(VIL.cost), canPay(0, VIL.cost) ? '' : 'poor']].concat(b.q ? [['untrain', '✕', 'Zrušiť', 'posledného']] : [])
-        .concat([['rally', '⚑', 'Zhromaždisko', b.rally ? 'zmeniť' : 'nastaviť']]);
+        .concat([['rally', '⚑', 'Zhromaždisko', b.rally ? 'zmeniť' : 'nastaviť']])
+        .concat(b.rs === 'age' ? [['xtech', '✕', 'Zrušiť postup', '']] : AGE_UP[plOf(0).age + 1] ? [['age', '⬆', AGES[plOf(0).age + 1], costHtml(AGE_UP[plOf(0).age + 1].cost), canPay(0, AGE_UP[plOf(0).age + 1].cost) && !S.blds.some(x => x.o === 0 && x.rs === 'age') ? '' : 'poor']] : []);
+      if (b.rs === 'age') { sub += ` · postup: ${AGES[plOf(0).age + 1]} ${Math.floor(b.rt / AGE_UP[plOf(0).age + 1].time * 100)} %`; extra = barHtml(b.rt / AGE_UP[plOf(0).age + 1].time, '#5ab0f2'); }
+    } else if (b.type === 'market') {
+      const p = plOf(b.o);
+      sub = b.rs ? `Skúma: ${TECH[b.rs].name} ${Math.floor(b.rt / TECH[b.rs].time * 100)} %` : 'Kúpa / predaj po 100 kusoch za zlato';
+      if (b.rs) extra = barHtml(b.rt / TECH[b.rs].time, '#5ab0f2');
+      if (mine) {
+        for (const k of ['f', 'w', 's']) acts.push(['buy:' + k, icon(RES[k].icon), 'Kúpiť 100', `${icon('ic_gold', 'ri')}${buyPrice(0, k)}`, p.res.g >= buyPrice(0, k) ? '' : 'poor'],
+          ['sell:' + k, icon(RES[k].icon), 'Predať 100', `+${icon('ic_gold', 'ri')}${sellPrice(0, k)}`, p.res[k] >= 100 ? '' : 'poor']);
+        if (b.rs) acts.push(['xtech', '✕', 'Zrušiť', TECH[b.rs].name]);
+        for (const id in TECH) if (TECH[id].b === 'market' && !techDone(0, id) && !techBusy(0, id))
+          acts.push(['tech:' + id, '⚒', TECH[id].name, costHtml(TECH[id].cost), b.rs || p.age < TECH[id].age ? 'lock' : canPay(0, TECH[id].cost) ? '' : 'poor']);
+        const done = Object.keys(TECH).filter(id => techDone(0, id) && TECH[id].b === 'market');
+        if (done.length) sub += ' · hotové: ' + done.map(id => TECH[id].name).join(', ');
+      }
     } else if (b.type === 'pen') {
       const pq = b.pq || [], n = S.anim.filter(a => a.o === b.o && !a.dead && D(a.x, a.y, b.x + 1.5, b.y + 1.5) < 5).length;
       sub = `Pri ohrade ${Math.min(n, d.fatten)}/${d.fatten} zvierat priberá rýchlejšie` + (pq.length ? ` · v rade ${pq.map(x => ANIMAL[x].name).join(', ')}` : '');
@@ -242,6 +257,10 @@ $('pact').addEventListener('click', e => {
   else if (a === 'desel') selectObj(null);
   else if (a === 'train') { const r = train(0, o); msg(r || 'Osadník sa pripravuje'); }
   else if (a === 'untrain') untrain(0, o);
+  else if (a.startsWith('buy:') || a.startsWith('sell:')) { const k = a.split(':')[1], r = trade(0, k, a.startsWith('buy')); msg(r || (a.startsWith('buy') ? 'Kúpené: 100 ' : 'Predané: 100 ') + RES[k].name); }
+  else if (a.startsWith('tech:')) { const id = a.slice(5), r = startTech(0, o, id); msg(r || 'Skúma sa: ' + TECH[id].name + ' – ' + TECH[id].desc); }
+  else if (a === 'xtech') { cancelTech(0, o); msg('Zrušené, suroviny vrátené'); }
+  else if (a === 'age') { const r = startAge(0, o); msg(r || 'Postup do veku: ' + AGES[plOf(0).age + 1]); }
   else if (a.startsWith('ta:')) { const r = trainAnimal(0, o, a.slice(3)); msg(r || ANIMAL[a.slice(3)].name + ' sa pripravuje'); }
   else if (a === 'untra') untrainAnimal(0, o);
   else if (a === 'cancelb') { if (o) { cancelBuilding(o); selectObj(null); msg('Stavba zrušená, suroviny vrátené'); } }

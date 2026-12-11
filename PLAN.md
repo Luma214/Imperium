@@ -46,7 +46,8 @@ Každý vek sa **úplne dokončí** (hospodárstvo, budovy, vylepšenia, bot) a 
 - ✅ **A – hospodárstvo** (v0.5a, 11. 12. 2026): zber ako v AoE3 bez nosenia (drevo 0,5/s, bobule 0,67, farma 0,67, zlato 0,6, kameň 0,6), „+5“ nad hlavou, limity (strom 3, kríky 3, farma 5, baňa a lom 10 – celá skupina 3 políčok), farma 3×3 za 150 dreva, osadník 100 jedla / 25 s, 5 osadníkov na štarte, zhromaždisko centra mesta (⚑).
 - ✅ **B – zvieratá** (v0.5b, 11. 12. 2026): stáda jeleňov (2 pri každej základni + po mape), lov – osadník strieľa z 3 políčok (12 poškodenia / 1,5 s, jeleň 36 životov, 400 jedla), stádo pri zásahu uteká, spracovanie 0,84/s, 5 osadníkov na zviera. Ohrada 3×3 (200 dreva, 30 s): ovca 100 jedla → 300, krava 200 → 600, priberajú stále, pri ohrade 5× rýchlejšie (10 zvierat naraz); zabitie a spracovanie 2,0/s. Ďalšie zviera sa berie samo.
 - ✅ **C – prieskumník, poklady a hmla vojny** (v0.5c, 11. 12. 2026): hmla vojny (čierne = neobjavené, stmavené = teraz nevidíš; dohľad osadník 6, prieskumník 10, centrum 10, budova 5), prieskumník (300 životov, útok 15 / 1,5 s, rýchly, nezaberá obyvateľa, keď padne, vráti sa do centra o 60 s, mimo boja sa lieči), poklady 1–4 (100–400 surovín) so strážcami ako v AoE3 – napadnú každého do 4,5 políčka od pokladu, prenasledujú do 8 (vlk 80 životov / 6 útok, medveď 220 / 14), osadník 150 životov a môže padnúť. Poklady nie sú pri baniach, lomoch ani kríkoch.
-- **D – vylepšenia a trh** (v0.5d): vylepšenia v centre mesta, trh (výmena surovín vrátane kameňa), mlyn (pšenica → chlieb, ak bude obrázok), postup do Koloniálneho veku.
+- ✅ **D – trh, vylepšenia, postup do veku** (v0.5d, 11. 12. 2026): trh 3×3 (350 dreva, 45 s) – kúpa/predaj 100 jedla, dreva, kameňa za zlato (začína 100, kúpa +5, predaj −5, predaj za 70 % ceny, ceny sa vracajú k 100). Vylepšenia na trhu (ako AoE3 vek 1): Lovecké psy (lov +10 %), Rámová píla (drevo +10 %), Ryžovanie zlata (+10 %), Kamenárske dláta (kameň +10 %), Zberačské koše (bobule +10 %). Postup do Koloniálneho veku v centre mesta: 800 jedla, 40 s.
+- ⏳ **Mlyn** (pšenica z farmy → chlieb): čaká na obrázky mill.png a ic_mill.png z Gemini.
 - **E – bot** (v0.5e): bot hrá celý vek 1 (hospodárstvo, lov, ohrada, poklady, vylepšenia, postup do veku 2), 5 obtiažností, tabuľka kráľovstiev.
 
 ### 2. Koloniálny vek (v0.6)
@@ -74,6 +75,6 @@ Ladenie – vyváženie, výkon, opravy podľa testov.
 - `index.html` – len kostra stránky, `css/style.css` – vzhľad
 - `js/data.js` – ceny, budovy, zdroje, tituly, XP · `js/assets.js` – načítanie a prefarbenie spritov
 - `js/map.js` – mapa, izometria, generovanie, hľadanie cesty (A*) · `js/units.js` – osadníci, budovy, príkazy
-- `js/animals.js` – zvieratá, lov, ohrada · `js/explore.js` – hmla vojny, prieskumník, poklady, strážcovia · `js/bot.js` – súper · `js/render.js` – kreslenie · `js/input.js` – dotyk/myš · `js/ui.js` – horná lišta a panel výberu
+- `js/tech.js` – vylepšenia, trh, veky · `js/animals.js` – zvieratá, lov, ohrada · `js/explore.js` – hmla vojny, prieskumník, poklady, strážcovia · `js/bot.js` – súper · `js/render.js` – kreslenie · `js/input.js` – dotyk/myš · `js/ui.js` – horná lišta a panel výberu
 - `js/profile.js` – Panovník, XP, Kronika činov · `js/menu.js` – menu a nastavenia · `js/minimap.js` – minimapa · `js/main.js` – slučka a ukladanie
 - Uloženie: `imperium2` (hra), `imperium_profil` (profil, nastavenia)

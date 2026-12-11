@@ -38,7 +38,7 @@ let fogT = 0, last = performance.now(), mmT = 0, botT = 0, saveT = 0, uiT = 0;
 function step(dt) {
   S.time += dt;
   for (const u of S.units) upUnit(u, dt);
-  upBlds(dt); upPens(dt); upAnimals(dt);
+  upBlds(dt); upPens(dt); upAnimals(dt); upTech(dt);
   if ((fogT += dt) > .25) { fogT = 0; fogUpdate(); }
   if ((botT += dt) > 1.5) { botT = 0; S.pl.forEach((p, o) => { if (p.bot) bot(o); }); }
 }
