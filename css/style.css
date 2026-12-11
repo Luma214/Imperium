@@ -12,6 +12,10 @@ button { font-family: inherit; color: inherit; }
 #res { display: flex; gap: 2px 7px; flex-wrap: wrap; font-size: 14px; font-weight: bold; justify-content: center; flex: 1; }
 #res span { display: flex; align-items: center; gap: 3px; }
 img.ti { width: 20px; height: 20px; border-radius: 3px; }
+/* veľa surovín (železo + pšenica): menšie, aby sa zmestili do jedného riadku */
+#res.many { gap: 2px 5px; font-size: 12.5px; }
+#res.many span { gap: 1px; }
+#res.many img.ti { width: 16px; height: 16px; }
 img.ri { width: 14px; height: 14px; border-radius: 2px; vertical-align: -2px; margin-right: 1px; }
 
 #msg { position: fixed; left: 50%; transform: translateX(-50%); top: calc(env(safe-area-inset-top) + 52px); background: rgba(20, 12, 4, .8); border: 1px solid #8a6a3a;

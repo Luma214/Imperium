@@ -63,6 +63,7 @@ window.gameEvent = (type, d) => {
   else if (type === 'bread' && d.o === 0) { T.f += d.n; T.bread = (T.bread || 0) + d.n; addXP(d.n * XP.res); }
   else if (type === 'built' && d.o === 0) { T.built++; T['b_' + d.type] = (T['b_' + d.type] || 0) + 1; addXP(XP.build); }
   else if (type === 'trained' && d.o === 0) { T.trained++; addXP(XP.vil); }
+  else if (type === 'mil' && d.o === 0) { T.army = (T.army || 0) + 1; addXP(XP.vil); }
   else if (type === 'treasure' && d.o === 0) { T.treasures = (T.treasures || 0) + 1; addXP(XP.treasure); }
   else if (type === 'guard' && d.o === 0) { addXP(XP.guard); }
   else if (type === 'age' && d.o === 0) { T.age = Math.max(T.age || 1, d.age); addXP(100); }

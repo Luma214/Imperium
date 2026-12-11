@@ -1,5 +1,5 @@
 // ===== Imperium: Zrod Ríše – dáta hry (ceny, budovy, suroviny, tituly) =====
-const VERZIA = '0.6a';
+const VERZIA = '0.6b';
 
 // Izometrická dlaždica 2:1
 const TW = 64, TH = 32;
@@ -64,8 +64,11 @@ const BLD = {
   pen:      { name: 'Ohrada', s: 3, cost: { w: 200 }, time: 30, imgs: ['pen'], icon: 'ic_pen', w: 1.05, fatten: 10,
               desc: 'Trénuje ovce a kravy. Pri ohrade priberajú rýchlejšie (naraz 10 zvierat).' },
   // age = od ktorého veku sa dá stavať, lock = príde v ďalšej časti
-  barracks: { name: 'Kasárne', s: 3, age: 2, lock: 'v0.6b', imgs: ['barracks'], w: 1.1 },
-  stable:   { name: 'Stajne', s: 3, age: 2, lock: 'v0.6b', imgs: ['stable'], w: 1.1 },
+  // trains = ktoré jednotky trénuje (UNIT nižšie)
+  barracks: { name: 'Kasárne', s: 3, age: 2, cost: { w: 200 }, time: 50, imgs: ['barracks'], icon: 'barracks', w: 1.1, trains: ['pike', 'archer'],
+              desc: 'Trénuje pešiakov a lukostrelcov.' },
+  stable:   { name: 'Stajne', s: 3, age: 2, cost: { w: 250 }, time: 50, imgs: ['stable'], icon: 'stable', w: 1.1, trains: ['cav'],
+              desc: 'Trénuje jazdcov.' },
   market:   { name: 'Trh', s: 3, cost: { w: 350 }, time: 45, imgs: ['market'], icon: 'market', w: 1.1,
               desc: 'Výmena surovín za zlato a hospodárske vylepšenia.' },
   tower_wood:  { name: 'Drevená veža', s: 1, age: 2, lock: 'v0.6d', imgs: ['tower_wood'], w: 1.3 },
@@ -117,6 +120,25 @@ const HUNT = { range: 3, dmg: 12, rof: 1.5 };   // osadník strieľa na zver (ú
 const VIL = { cost: { f: 100 }, time: 25, hp: 150, speed: 1.6, name: 'Osadník', icon: 'ic_vil' };
 const POP_MAX = 100;
 const START_VIL = 5;  // osadníci na začiatku
+
+// Vojenské jednotky (v0.6). b = budova, pop = koľko miesta zaberá, speed = políčka/s, los = dohľad
+// dmg / range / rof / bonus = boj (časť C): bonus násobí útok proti druhu (vil = osadník, bld = budova)
+// h = výška postavy v bodoch; pose: [koľko z výšky obrázka je postava, kde sú nohy zľava 0–1] – obrázky majú rôznu mierku
+// dead = šírka ležiaceho tela v bodoch
+const UNIT = {
+  pike:   { name: 'Pešiak', b: 'barracks', icon: 'ic_pike', cost: { f: 50, w: 30, i: 20 }, time: 20, pop: 1, hp: 130, speed: 1.5, los: 7,
+            dmg: 10, range: 1, rof: 1.5, bonus: { cav: 3, bld: 2 }, h: 44, dead: 64,
+            pose: { stand: [.65, .28], walk: [.85, .33], attack: [1, .22] }, desc: 'Silný proti jazde a budovám.' },
+  archer: { name: 'Lukostrelec', b: 'barracks', icon: 'ic_archer', cost: { f: 50, w: 40, i: 10 }, time: 20, pop: 1, hp: 90, speed: 1.5, los: 8,
+            dmg: 12, range: 6, rof: 2, bonus: { pike: 2 }, h: 42, dead: 58,
+            pose: { stand: [.92, .33], walk: [.92, .42], attack: [.71, .4] }, desc: 'Strieľa zďaleka, silný proti pešiakom.' },
+  cav:    { name: 'Jazdec', b: 'stable', icon: 'ic_cav', cost: { f: 100, g: 50, i: 40 }, time: 30, pop: 2, hp: 280, speed: 2.6, los: 8,
+            dmg: 18, range: 1.2, rof: 1.5, bonus: { archer: 2, vil: 2 }, h: 62, dead: 84,
+            pose: { stand: [1, .55], walk: [1, .6], attack: [.9, .6] }, desc: 'Rýchly, silný proti lukostrelcom a osadníkom.' }
+};
+const UQ_MAX = 5;   // rad v kasárňach a stajniach
+const isVil = u => !u.k;                       // osadník nemá druh
+const isMil = u => !!(u.k && UNIT[u.k]);       // vojenská jednotka
 
 // Šľachtické tituly (každý I–III)
 const TITLES = ['Sedliak', 'Panoš', 'Rytier', 'Barón', 'Gróf', 'Vojvoda', 'Kráľ', 'Cisár'];

@@ -12,7 +12,7 @@ function bot(o) {
   if (!tc) return;
   const df = DIFF[pl.diff == null ? 1 : pl.diff];
   const cx = tc.x + 1.5, cy = tc.y + 1.5;
-  const my = S.units.filter(u => u.o === o && u.k !== 'exp');
+  const my = S.units.filter(u => u.o === o && isVil(u));
   const mine = t => S.blds.filter(b => b.o === o && b.type === t);
   const farms = mine('farm'), mills = mine('mill'), pens = mine('pen'), houses = mine('house');
   const n = my.length;
@@ -166,7 +166,7 @@ function botReveal(o) {
       d0 = Math.max(0, Math.floor((y - r) / BOTC)), d1 = Math.min(h - 1, Math.floor((y + r) / BOTC)), rr = r + BOTC * .5;
     for (let j = d0; j <= d1; j++) for (let i = c0; i <= c1; i++) if (D(x, y, (i + .5) * BOTC, (j + .5) * BOTC) <= rr) sg[i + j * w] = 1;
   };
-  for (const u of S.units) if (u.o === o && !u.down) mark(u.x, u.y, u.k === 'exp' ? EXP.los : LOS.vil);
+  for (const u of S.units) if (u.o === o && !u.down) mark(u.x, u.y, losOf(u));
   for (const b of S.blds) if (b.o === o) { const s = BLD[b.type].s; mark(b.x + s / 2, b.y + s / 2, (b.type === 'tc' ? LOS.tc : LOS.bld) + s / 2); }
 }
 

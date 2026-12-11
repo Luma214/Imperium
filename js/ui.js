@@ -37,12 +37,16 @@ function onTap(sx, sy) {
   if (o && o.task !== undefined) {                       // osadník
     if (o.o === 0) {
       if (UI.sel.units.length === 1 && UI.sel.units[0] === o.id && now - UI.lastTap < 450) {
-        const vis = S.units.filter(u => u.o === 0 && u.k !== 'exp' && onScreen(u.x, u.y));
-        selectUnits(vis); msg('Vybraní osadníci na obrazovke: ' + vis.length);
+        // dvojité ťuknutie: na osadníka = osadníci na obrazovke, na vojaka = vojsko na obrazovke
+        const mil = isMil(o), vis = S.units.filter(u => u.o === 0 && (mil ? isMil(u) : isVil(u)) && onScreen(u.x, u.y));
+        selectUnits(vis); msg((mil ? 'Vybrané vojsko na obrazovke: ' : 'Vybraní osadníci na obrazovke: ') + vis.length);
       } else selectUnits([o]);
       UI.lastTap = now;
     } else selectObj(o);
     return;
+  }
+  if (us.length && us.every(isMil) && o && (o.t || o.type)) {   // vojsko: k surovine alebo budove len dôjde
+    cmdTarget(us, o); const s = o.type ? BLD[o.type].s : 1; setPing(o.x + s / 2, o.y + s / 2); msg('Pochodujú'); return;
   }
   if (us.length) {
     // vlastná budova: pošleme ich tam len keď je čo robiť (stavať, farma, odniesť suroviny), inak ju vyberieme
@@ -63,6 +67,10 @@ function setRally(o, sx, sy) {
   const tc = BYID.get(UI.rally); UI.rally = 0; UI.sig = '';
   if (!tc) return;
   if (o === tc) { tc.rally = null; msg('Zhromaždisko zrušené'); return; }
+  if (tc.type !== 'tc') {   // kasárne, stajne: vojaci idú len na miesto
+    const w = toWorld(sx, sy); tc.rally = { x: CL(w.x, .5, S.mw - .5), y: CL(w.y, .5, S.mh - .5) }; msg('Nové jednotky pôjdu sem');
+    setPing(tc.rally.x, tc.rally.y); selectObj(tc); return;
+  }
   if (o && o.t) { tc.rally = { id: o.id }; msg('Noví osadníci budú zbierať: ' + RES[NODE[o.t].k].name); }
   else if (o && o.type === 'farm' && o.o === 0) { tc.rally = { id: o.id }; msg('Noví osadníci pôjdu na farmu'); }
   else { const w = toWorld(sx, sy); tc.rally = { x: CL(w.x, .5, S.mw - .5), y: CL(w.y, .5, S.mh - .5) }; msg('Noví osadníci pôjdu sem'); }
@@ -106,10 +114,10 @@ function updatePlace() {
 function confirmPlace() {
   const p = UI.place; if (!p) return;
   // stavajú len vybraní osadníci; ak nikto nie je vybraný, zoberie sa len nečinný (pracujúcich nikdy neberieme)
-  let us = selUnits().filter(u => u.k !== 'exp');
+  let us = selUnits().filter(isVil);
   if (!us.length) {
     let best = null, bd = 1e9;
-    for (const u of S.units) if (u.o === 0 && u.k !== 'exp' && u.task === 'idle') { const d = D(u.x, u.y, p.x, p.y); if (d < bd) { bd = d; best = u; } }
+    for (const u of S.units) if (u.o === 0 && isVil(u) && u.task === 'idle') { const d = D(u.x, u.y, p.x, p.y); if (d < bd) { bd = d; best = u; } }
     if (best) us = [best];
   }
   if (!us.length) { msg('Najprv vyber osadníka, ktorý bude stavať'); return; }
@@ -126,6 +134,7 @@ function drawTop() {
   // železo od Koloniálneho veku (alebo keď ho už máš)
   const ks = ['f', 'w', 's', 'g'].concat(plOf(0).age >= 2 || r.i >= 1 || S.units.some(u => u.o === 0 && u.ck === 'i' && u.task === 'gather') ? ['i'] : [])
     .concat(r.p >= 1 || S.blds.some(b => b.o === 0 && b.type === 'farm') ? ['p'] : []);
+  $('res').classList.toggle('many', ks.length > 5);
   $('res').innerHTML = ks.map(k => `<span>${icon(RES[k].icon, 'ti')}${Math.floor(r[k] || 0)}</span>`).join('') +
     `<span>${icon('ic_house', 'ti')}${pop(0)}/${cap(0)}</span>`;
 }
@@ -151,8 +160,8 @@ function taskTxt(u) {
   if (u.task === 'treasure') return 'Ide k pokladu';
   if (u.task === 'gather') { const t = BYID.get(u.tgt); return t && t.an ? (t.dead ? 'Spracúva: ' : ANIMAL[t.an].wild ? 'Loví: ' : 'Ide zabiť: ') + ANIMAL[t.an].name : t && !t.t ? 'Obrába farmu' : 'Zbiera ' + RES[u.ck || 'f'].name; }
   if (u.task === 'build') { const b = BYID.get(u.tgt); return b ? 'Stavia: ' + BLD[b.type].name : 'Stavia'; }
-  if (u.task === 'move') return 'Ide';
-  return 'Nečinný';
+  if (u.task === 'move') return isMil(u) ? 'Pochoduje' : 'Ide';
+  return isMil(u) ? 'Stojí' : 'Nečinný';
 }
 function barHtml(p, col) { return `<div class="pb"><i style="width:${CL(p, 0, 1) * 100}%;${col ? 'background:' + col : ''}"></i></div>`; }
 
@@ -160,10 +169,11 @@ function drawPanel() {
   const st = panelState();
   let info = '', sig = st.k, acts = [];
   if (st.k === 'none') {
-    const idle = S.units.filter(u => u.o === 0 && u.k !== 'exp' && u.task === 'idle').length;
+    const idle = S.units.filter(u => u.o === 0 && isVil(u) && u.task === 'idle').length, army = S.units.filter(u => u.o === 0 && isMil(u)).length;
     info = `<img class="por" src="assets/ic_tc.png"><div class="pt"><b>${PROFILE_NAME()} · ${AGES[plOf(0).age]}</b><small>Ťukni na osadníka a potom na strom, kameň, zlato alebo kríky. Dvojité ťuknutie = všetci na obrazovke.</small></div>`;
     acts = [['idle', icon('ic_vil'), 'Nečinný', idle ? idle + '×' : '–'], ['all', icon('ic_vil'), 'Všetci', 'osadníci'], ['exp', icon('ic_exp'), 'Prieskumník', 'ukáž'], ['home', icon('ic_tc'), 'Centrum', 'ukáž']];
-    sig += idle > 0;
+    if (army) acts.splice(2, 0, ['army', icon('ic_pike'), 'Vojsko', army + '×']);
+    sig += (idle > 0) + '' + (army > 0);
   } else if (st.k === 'place') {
     const d = BLD[UI.place.type], ok = canPlace(UI.place.type, UI.place.x, UI.place.y);
     info = `<img class="por" src="assets/${bldIcon(UI.place.type)}.png"><div class="pt"><b>${d.name}</b><small>${costHtml(d.cost)} · ${ok ? 'Miesto je voľné' : '<span class=no>Tu sa nedá stavať</span>'}</small></div>`;
@@ -173,8 +183,17 @@ function drawPanel() {
     acts = [['rallyx', '✕', 'Zrušiť', '']];
   } else if (st.k === 'units') {
     const us = st.us;
-    const vils = us.filter(u => u.k !== 'exp');
-    if (us.length === 1 && us[0].k === 'exp') {
+    const vils = us.filter(isVil), mils = us.filter(isMil);
+    if (mils.length === us.length) {   // len vojsko
+      const c = {}; for (const u of mils) c[u.k] = (c[u.k] || 0) + 1;
+      if (mils.length === 1) {
+        const u = mils[0], d = UNIT[u.k];
+        info = `<img class="por" src="assets/${d.icon}.png"><div class="pt"><b>${d.name}</b><small>${taskTxt(u)} · životy ${Math.ceil(u.hp)}/${d.hp} · ${d.desc}</small>${barHtml(u.hp / d.hp, '#7fd35a')}</div>`;
+      } else {
+        const hp = mils.reduce((a, u) => a + u.hp, 0), mx = mils.reduce((a, u) => a + UNIT[u.k].hp, 0), k0 = Object.keys(c).sort((a, b) => c[b] - c[a])[0];
+        info = `<img class="por" src="assets/${UNIT[k0].icon}.png"><div class="pt"><b>Vojsko ×${mils.length}</b><small>${Object.keys(c).map(k => UNIT[k].name + ' ' + c[k]).join(' · ')} · ťukni na zem = pochod</small>${barHtml(hp / mx, '#7fd35a')}</div>`;
+      }
+    } else if (us.length === 1 && us[0].k === 'exp') {
       const u = us[0];
       info = `<img class="por" src="assets/ic_exp.png"><div class="pt"><b>${EXP.name}</b><small>${taskTxt(u)} · životy ${Math.ceil(u.hp)}/${EXP.hp} · ťukni na poklad alebo šelmu</small>${barHtml(u.hp / EXP.hp, '#7fd35a')}</div>`;
     } else if (us.length === 1) {
@@ -182,7 +201,7 @@ function drawPanel() {
       info = `<img class="por" src="assets/ic_vil.png"><div class="pt"><b>${VIL.name}</b><small>${taskTxt(u)}${u.hp < VIL.hp ? ` · životy ${Math.ceil(u.hp)}/${VIL.hp}` : ''}</small>${b ? barHtml(b.done) : ''}</div>`;
     } else {
       const c = {}; for (const u of us) { const t = taskTxt(u); c[t] = (c[t] || 0) + 1; }
-      info = `<img class="por" src="assets/ic_vil.png"><div class="pt"><b>Osadníci ×${us.length}</b><small>${Object.keys(c).map(k => k + ' ' + c[k]).join(' · ')}</small></div>`;
+      info = `<img class="por" src="assets/ic_vil.png"><div class="pt"><b>${mils.length ? 'Jednotky' : 'Osadníci'} ×${us.length}</b><small>${Object.keys(c).map(k => k + ' ' + c[k]).join(' · ')}</small></div>`;
     }
     const ag = plOf(0).age, ageLock = t => BLD[t].age && ag < BLD[t].age;
     acts = !vils.length ? [] : BUILD_MENU.map(t => ['b:' + t, icon(bldIcon(t)), BLD[t].name, ageLock(t) ? AGES[BLD[t].age] : BLD[t].lock ? BLD[t].lock : costHtml(BLD[t].cost), ageLock(t) || BLD[t].lock ? 'lock' : canPay(0, BLD[t].cost) ? '' : 'poor']);
@@ -205,8 +224,8 @@ function drawPanel() {
     const t = st.o, g = guardsOf(t), c = {}; g.forEach(a => c[ANIMAL[a.an].name] = (c[ANIMAL[a.an].name] || 0) + 1);
     info = `<img class="por" src="assets/treasure${t.v}.png"><div class="pt"><b>Poklad</b><small>${icon(RES[t.k].icon, 'ri')}${t.n} ${RES[t.k].name} · ${g.length ? 'strážia ho: ' + Object.keys(c).map(k => c[k] + '× ' + k).join(', ') : 'nestrážený'} · pošli prieskumníka</small></div>`;
   } else if (st.k === 'enemyUnit') {
-    const ex = st.o.k === 'exp';
-    info = `<img class="por" src="assets/${ex ? 'ic_exp' : 'ic_vil'}.png"><div class="pt"><b>${ex ? EXP.name : VIL.name}</b><small>${S.pl[st.o.o].name}</small></div>`;
+    const u = st.o, ex = u.k === 'exp', d = isMil(u) ? UNIT[u.k] : null;
+    info = `<img class="por" src="assets/${ex ? 'ic_exp' : d ? d.icon : 'ic_vil'}.png"><div class="pt"><b>${ex ? EXP.name : d ? d.name : VIL.name}</b><small>${S.pl[u.o].name} · životy ${Math.ceil(u.hp)}/${maxHp(u)}</small>${barHtml(u.hp / maxHp(u), '#d84a3a')}</div>`;
   } else {
     const b = st.o, d = BLD[b.type], mine = b.o === 0;
     let sub = mine ? d.desc : S.pl[b.o].name, extra = '';
@@ -237,6 +256,13 @@ function drawPanel() {
       if (pq.length) extra = barHtml(b.qt / ANIMAL[pq[0]].time, '#7fd35a');
       if (mine) acts = ['sheep', 'cow'].map(x => ['ta:' + x, icon(x + '_stand'), ANIMAL[x].name, costHtml(ANIMAL[x].cost), canPay(0, ANIMAL[x].cost) ? '' : 'poor'])
         .concat(pq.length ? [['untra', '✕', 'Zrušiť', 'posledné']] : []);
+    } else if (d.trains) {   // kasárne, stajne
+      const uq = b.uq || [];
+      sub = `Obyvatelia ${pop(b.o)}/${cap(b.o)}` + (uq.length ? ` · v rade ${uq.map(k => UNIT[k].name).join(', ')}` + (b.wait ? ' · <span class=no>málo miesta!</span>' : '') : ' · ' + d.desc);
+      if (uq.length) extra = barHtml((b.qt || 0) / UNIT[uq[0]].time, '#7fd35a');
+      if (mine) acts = d.trains.map(k => ['tu:' + k, icon(UNIT[k].icon), UNIT[k].name, costHtml(UNIT[k].cost), canPay(0, UNIT[k].cost) ? '' : 'poor'])
+        .concat(uq.length ? [['untu', '✕', 'Zrušiť', 'poslednú']] : [])
+        .concat([['rally', '⚑', 'Zhromaždisko', b.rally ? 'zmeniť' : 'nastaviť']]);
     } else if (b.type === 'farm') sub = `Obrábajú ${workers(b).length}/${d.slots} · ` + d.desc;
     else if (b.type === 'mill' && mine) {
       const n = S.blds.filter(x => x.o === 0 && x.type === 'mill' && x.done >= 1).length, w = Math.floor(plOf(0).res.p || 0);
@@ -262,7 +288,14 @@ $('pact').addEventListener('click', e => {
   if (a.startsWith('b:')) startPlace(a.slice(2));
   else if (a === 'ok') confirmPlace();
   else if (a === 'cancel') UI.place = null;
-  else if (a === 'rally') { if (o) { UI.rally = o.id; msg('Ťukni, kam pôjdu noví osadníci'); } }
+  else if (a === 'rally') { if (o) { UI.rally = o.id; msg(o.type === 'tc' ? 'Ťukni, kam pôjdu noví osadníci' : 'Ťukni, kam pôjdu nové jednotky'); } }
+  else if (a.startsWith('tu:')) { const k = a.slice(3), r = trainUnit(0, o, k); msg(r || UNIT[k].name + ' sa pripravuje'); }
+  else if (a === 'untu') untrainUnit(0, o);
+  else if (a === 'army') {
+    const all = S.units.filter(u => u.o === 0 && isMil(u));
+    if (!all.length) { msg('Nemáš vojsko'); return; }
+    selectUnits(all); let x = 0, y = 0; all.forEach(u => { x += u.x; y += u.y; }); centerCam(x / all.length, y / all.length); msg('Vybrané vojsko: ' + all.length);
+  }
   else if (a === 'rallyx') UI.rally = 0;
   else if (a === 'stop') us.forEach(setIdle);
   else if (a === 'desel') selectObj(null);
@@ -276,10 +309,10 @@ $('pact').addEventListener('click', e => {
   else if (a === 'untra') untrainAnimal(0, o);
   else if (a === 'cancelb') { if (o) { cancelBuilding(o); selectObj(null); msg('Stavba zrušená, suroviny vrátené'); } }
   else if (a === 'idle') {
-    const id = S.units.filter(u => u.o === 0 && u.k !== 'exp' && u.task === 'idle');
+    const id = S.units.filter(u => u.o === 0 && isVil(u) && u.task === 'idle');
     if (!id.length) { msg('Všetci pracujú'); return; }
     const u = id[(UI.idleI = (UI.idleI || 0) + 1) % id.length]; selectUnits([u]); centerCam(u.x, u.y);
-  } else if (a === 'all') { const all = S.units.filter(u => u.o === 0 && u.k !== 'exp'); selectUnits(all); msg('Vybraní všetci osadníci: ' + all.length); }
+  } else if (a === 'all') { const all = S.units.filter(u => u.o === 0 && isVil(u)); selectUnits(all); msg('Vybraní všetci osadníci: ' + all.length); }
   else if (a === 'exp') { const e = S.units.find(u => u.o === 0 && u.k === 'exp'); if (e) { selectUnits([e]); if (!e.down) centerCam(e.x, e.y); else msg(taskTxt(e)); } }
   else if (a === 'home') { const tc = S.blds.find(b => b.o === 0 && b.type === 'tc'); if (tc) { centerCam(tc.x + 1.5, tc.y + 1.5); selectObj(tc); } }
   UI.sig = ''; drawPanel();

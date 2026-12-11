@@ -71,6 +71,10 @@ function addUnit(o, x, y) {
   return u;
 }
 
+function addMil(o, k, x, y) {
+  const u = addUnit(o, x, y); u.k = k; u.hp = UNIT[k].hp; delete u.carry; delete u.ck;
+  return u;
+}
 // najbližšie voľné políčko (špirála)
 function nearFree(x, y, maxR = 12) {
   if (walk(x, y) && !G[x + y * S.mw]) return [x, y];

@@ -1,7 +1,11 @@
 // ===== Logika: osadníci, budovy, suroviny =====
 const ev = (type, d) => { if (window.gameEvent) gameEvent(type, d); };
 
-const pop = o => S.units.filter(u => u.o === o && u.k !== 'exp').length;   // prieskumník sa nepočíta
+// prieskumník sa nepočíta, jazdec zaberá 2 miesta
+const popOf = u => u.k === 'exp' ? 0 : u.k ? UNIT[u.k].pop : 1;
+const pop = o => S.units.reduce((a, u) => a + (u.o === o ? popOf(u) : 0), 0);
+// čo je v rade (rezervované miesto)
+const queued = o => S.blds.reduce((a, b) => a + (b.o === o && b.uq ? b.uq.reduce((s, k) => s + UNIT[k].pop, 0) : 0), 0);
 const cap = o => Math.min(POP_MAX, S.blds.reduce((a, b) => a + (b.o === o && b.done >= 1 ? (BLD[b.type].pop || 0) : 0), 0));
 const kindOf = t => t.t ? NODE[t.t].k : 'f';
 const rectDist = (u, x, y, s) => D(u.x, u.y, CL(u.x, x, x + s), CL(u.y, y, y + s));
@@ -44,7 +48,7 @@ function dropOf(u) {
 
 // ---------- pohyb po ceste ----------
 function follow(u, dt) {
-  const sp = (u.k === 'exp' ? EXP.speed : VIL.speed) * dt;
+  const sp = (u.k === 'exp' ? EXP.speed : u.k ? UNIT[u.k].speed : VIL.speed) * dt;
   if (u.path && u.path.length) u.wp = ((u.wp || 0) + sp) % 1000;   // prejdená dráha – rytmus krokov
   while (u.path && u.path.length) {
     const [px, py] = u.path[0], d = D(u.x, u.y, px, py);
@@ -82,6 +86,7 @@ function setIdle(u) { u.prev = null; u.gk = null; u.hk = null; u.task = 'idle'; 
 function upUnit(u, dt) {
   u.moving = false; u.working = false;
   if (u.k === 'exp') { expStep(u, dt); if (u.task !== 'move') return; }
+  if (u.k && UNIT[u.k]) { milStep(u, dt); return; }
   if (u.task === 'treasure') { treasureStep(u, dt); return; }
   if (u.task === 'move') {
     if (!u.path) { u.path = pathToPoint(u, u.tx, u.ty); if (!u.path) { setIdle(u); return; } }
@@ -230,6 +235,7 @@ function addFloat(u, n, k, ic) { FLOATS.push({ x: u.x, y: u.y, n, k, ic, t: perf
 
 // ---------- budovy ----------
 function upBlds(dt) {
+  for (const b of S.blds) if (b.uq) upTrain(b, dt);
   for (const b of S.blds) if (b.type === 'tc' && b.done >= 1 && b.q > 0) {
     if (pop(b.o) >= cap(b.o)) { b.wait = true; continue; }
     b.wait = false; b.qt += dt;
@@ -246,9 +252,43 @@ function upBlds(dt) {
     }
   }
 }
+// kasárne a stajne: rad jednotiek
+function upTrain(b, dt) {
+  if (!b.uq || !b.uq.length || b.done < 1) return;
+  const k = b.uq[0], d = UNIT[k];
+  if (pop(b.o) + d.pop > cap(b.o)) { b.wait = true; return; }
+  b.wait = false; b.qt = (b.qt || 0) + dt;
+  if (b.qt < d.time) return;
+  b.qt = 0; b.uq.shift();
+  const s = BLD[b.type].s, f = nearFree(b.x + 1, b.y + s) || [b.x + 1, b.y + s];
+  const u = addMil(b.o, k, f[0] + .5, f[1] + .5);
+  if (b.o === 0) { S.stats.army = (S.stats.army || 0) + 1; }
+  ev('mil', u);
+  const p = rallyPoint(b); if (p) cmdMove([u], p[0], p[1]);
+}
+function trainUnit(o, b, k) {
+  const d = UNIT[k];
+  if (!b || b.done < 1) return BLD[b.type].name + ' ešte nie sú hotové';
+  if (!b.uq) b.uq = [];
+  if (b.uq.length >= UQ_MAX) return 'Rad je plný (max ' + UQ_MAX + ')';
+  if (pop(o) + queued(o) + (S.blds.filter(x => x.o === o && x.type === 'tc').reduce((a, x) => a + x.q, 0)) + d.pop > cap(o)) return 'Málo miesta – postav dom';
+  const m = missing(o, d.cost); if (m) return m;
+  pay(o, d.cost); b.uq.push(k); return '';
+}
+function untrainUnit(o, b) { if (b && b.uq && b.uq.length) { const k = b.uq.pop(); if (!b.uq.length) b.qt = 0; refund(o, UNIT[k].cost); } }
+// vojenská jednotka (v0.6b: pohyb; boj príde v časti C)
+function milStep(u, dt) {
+  if (u.task === 'move') {
+    if (!u.path) { u.path = pathToPoint(u, u.tx, u.ty); if (!u.path) { u.task = 'idle'; return; } }
+    follow(u, dt);
+    if (!u.path.length) { u.task = 'idle'; u.path = null; }
+    return;
+  }
+  u.task = 'idle';
+}
 function train(o, b) {
   if (!b || b.done < 1) return 'Centrum ešte nie je hotové';
-  if (pop(o) + b.q >= cap(o)) return 'Málo miesta – postav dom';
+  if (pop(o) + b.q + queued(o) >= cap(o)) return 'Málo miesta – postav dom';
   if (b.q >= 5) return 'Rad je plný (max 5)';
   if (!pay(o, VIL.cost)) return 'Málo jedla';
   b.q++; return '';
@@ -261,6 +301,10 @@ function cmdTarget(us, t) {
   for (const u of us) {
     u.path = null; u.pk = null; u.fail = 0; u.gk = null; u.trq = 0;
     if (t.tr) { u.task = 'treasure'; u.tgt = t.id; continue; }
+    if (u.k && UNIT[u.k]) {   // vojak: zatiaľ len dôjde k cieľu (boj v časti C)
+      const s = t.type ? BLD[t.type].s : 1; u.task = 'move'; u.path = null; u.prev = null;
+      u.tx = t.type ? t.x + s / 2 : t.x + .5; u.ty = t.type ? t.y + s + .6 : t.y + 1.2; continue;
+    }
     if (u.k === 'exp') {   // prieskumník: útok na zver, inak len dôjde k cieľu
       if (u.down) continue;
       if (t.an && !t.dead && ANIMAL[t.an].wild) { u.task = 'attack'; u.tgt = t.id; u.at = 0; }
@@ -275,10 +319,19 @@ function cmdTarget(us, t) {
     else { u.task = 'move'; u.tx = t.x + BLD[t.type].s / 2; u.ty = t.y + BLD[t.type].s + .5; }
   }
 }
+// presun: skupina ide v útvare (štvorec okolo cieľa), vojaci s väčšími rozostupmi
 function cmdMove(us, x, y) {
-  us.forEach((u, i) => {
+  const n = us.length, cols = Math.max(1, Math.ceil(Math.sqrt(n))), rows = Math.ceil(n / cols);
+  const gap = us.some(u => u.k === 'cav') ? 1.15 : us.some(u => u.k && UNIT[u.k]) ? .9 : .7;
+  // jazda vpredu, potom pešiaci, lukostrelci vzadu
+  const ord = { cav: 0, pike: 1, archer: 3 };
+  const list = us.slice().sort((a, b) => (ord[a.k] ?? 2) - (ord[b.k] ?? 2));
+  list.forEach((u, i) => {
     u.task = 'move'; u.path = null; u.pk = null; u.prev = null; u.gk = null;
-    u.tx = x + (i % 3 - 1) * .7; u.ty = y + Math.floor(i / 3) * .7;
+    const c = i % cols, r = Math.floor(i / cols);
+    let tx = x + (c - (cols - 1) / 2) * gap, ty = y + (r - (rows - 1) / 2) * gap;
+    if (!walk(Math.floor(tx), Math.floor(ty))) { tx = x; ty = y; }
+    u.tx = CL(tx, .5, S.mw - .5); u.ty = CL(ty, .5, S.mh - .5);
   });
 }
 function placeBuilding(o, type, x, y, builders) {

@@ -16,7 +16,7 @@ function reveal(cx, cy, r) {
 function fogUpdate() {
   if (!FOG) return;
   VIS.fill(0);
-  for (const u of S.units) if (u.o === 0 && !u.down) reveal(u.x, u.y, u.k === 'exp' ? EXP.los : LOS.vil);
+  for (const u of S.units) if (u.o === 0 && !u.down) reveal(u.x, u.y, losOf(u));
   for (const b of S.blds) if (b.o === 0) { const s = BLD[b.type].s; reveal(b.x + s / 2, b.y + s / 2, (b.type === 'tc' ? LOS.tc : LOS.bld) * (b.done >= 1 ? 1 : .6) + s / 2); }
   for (const a of S.anim) if (a.o === 0 && !a.dead) reveal(a.x, a.y, 3);
   if (window.fogPaint) fogPaint();
@@ -71,7 +71,8 @@ function takeTreasure(u, t) {
 }
 
 // ---------- životy a boj ----------
-const maxHp = u => u.k === 'exp' ? EXP.hp : VIL.hp;
+const maxHp = u => u.k === 'exp' ? EXP.hp : u.k ? UNIT[u.k].hp : VIL.hp;
+const losOf = u => u.k === 'exp' ? EXP.los : u.k ? UNIT[u.k].los : LOS.vil;
 function damageUnit(u, dmg, from) {
   if (u.down) return;
   u.hp -= dmg; u.hurt = S.time;

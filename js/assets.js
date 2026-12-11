@@ -42,6 +42,34 @@ function spr(name, w) {
   return SPR[key] = c;
 }
 
+// Vojak (v0.6): biela tunika -> farba hráča. Prefarbuje sa celý obrázok, ale len krémovo biele miesta
+// (oceľ je modrosivá, kôň a koža hnedé – tie ostanú)
+function unitSpr(name, owner, w) {
+  const key = 'u|' + name + '|' + owner + '|' + w;
+  if (SPR[key]) return SPR[key];
+  const base = spr(name, w);
+  if (!base) return null;
+  const c = document.createElement('canvas');
+  c.width = base.width; c.height = base.height; c.dw = base.dw; c.dh = base.dh;
+  const x = c.getContext('2d');
+  x.drawImage(base, 0, 0);
+  try {
+    const d = x.getImageData(0, 0, c.width, c.height), p = d.data, col = hexRgb(PCOL[owner] || '#ffffff');
+    // jazdec: nohy koňa (biele pätky) sa neprefarbujú
+    const end = name.startsWith('cav_') && !name.endsWith('dead') ? Math.floor(c.height * .62) * c.width * 4 : p.length;
+    for (let i = 0; i < end; i += 4) {
+      if (p[i + 3] < 40) continue;
+      const r = p[i], g = p[i + 1], b = p[i + 2], lum = (r + g + b) / 3, rg = r - g, gb = g - b;
+      // látka je teplá (r − b aspoň 14), oceľ studená (r ≈ b)
+      if (lum > 110 && rg > -6 && rg < 26 && gb >= 6 && gb < 44 && r - b >= 14) {
+        const f = Math.min(1.25, 0.25 + lum / 230);
+        p[i] = Math.min(255, col[0] * f); p[i + 1] = Math.min(255, col[1] * f); p[i + 2] = Math.min(255, col[2] * f);
+      }
+    }
+    x.putImageData(d, 0, 0);
+  } catch (e) { }
+  return SPR[key] = c;
+}
 // Osadník: biela tunika -> farba hráča (len pásmo trupu)
 function hexRgb(h) { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; }
 function vilSpr(pose, owner, w) {

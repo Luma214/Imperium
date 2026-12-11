@@ -59,6 +59,7 @@ function drawBld(b) {
   if (b.done < 1) bar(sx, y0 - 4, Math.min(60, im.dw * .5), b.done);
   else if (b.q > 0) bar(sx, y0 - 4, 50, b.qt / VIL.time, '#7fd35a');
   else if (b.pq && b.pq.length) bar(sx, y0 - 4, 50, b.qt / ANIMAL[b.pq[0]].time, '#7fd35a');
+  else if (b.uq && b.uq.length) bar(sx, y0 - 4, 50, (b.qt || 0) / UNIT[b.uq[0]].time, '#7fd35a');
   if (b.rs && b.done >= 1) bar(sx, y0 - 11, 50, b.rt / (b.rs === 'age' ? AGE_UP[plOf(b.o).age + 1].time : TECH[b.rs].time), '#5ab0f2');
 }
 function flag(x, y, col) {
@@ -84,8 +85,25 @@ const VH_PX = 40;    // výška osadníka v bodoch
 const VIL_FOOT = { stand: .57, walk: .46, carry: .48, chop: .5 };  // stred chodidiel v obrázku (0–1 zľava)
 const VIL_HIP = .63;   // kde začínajú nohy (podiel výšky obrázka)
 const STEP_LEN = .5;   // dĺžka kroku v dlaždiciach
+// vojak: stojí / kráča (striedanie 2 obrázkov) / útočí; výška podľa pózy (obrázky majú rôznu mierku)
+function drawMil(u, selected) {
+  const d = UNIT[u.k], sx = isoX(u.x, u.y), sy = isoY(u.x, u.y) + 2;
+  const pose = u.working ? 'attack' : u.moving ? (Math.floor(((u.wp || 0) / (u.k === 'cav' ? .7 : .45))) % 2 ? 'walk' : 'stand') : 'stand';
+  const base = IMG[u.k + '_' + pose]; if (!base) return;
+  const [fr, fx] = d.pose[pose], ih = d.h / fr, im = unitSpr(u.k + '_' + pose, u.o, Math.round(base.width * ih / base.height)); if (!im) return;
+  const rw = u.k === 'cav' ? 20 : 10;
+  ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.beginPath(); ctx.ellipse(sx, sy, rw, rw * .4, 0, 0, 7); ctx.fill();
+  if (selected) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.ellipse(sx, sy, rw + 3, rw * .4 + 2, 0, 0, 7); ctx.stroke(); }
+  ctx.save(); ctx.translate(sx, sy); ctx.scale(u.dir < 0 ? -1 : 1, 1);
+  ctx.drawImage(im, -fx * im.dw, -im.dh, im.dw, im.dh); ctx.restore();
+  // malý pásik farby hráča nad hlavou nepriateľa nie je treba – tunika je prefarbená
+  const hw = u.k === 'cav' ? 22 : 13;
+  HIT.push({ o: u, x0: sx - hw, y0: sy - d.h - 4, x1: sx + hw, y1: sy + 5, unit: 1 });
+  if (selected || u.hp < d.hp) bar(sx, sy - d.h - 9, u.k === 'cav' ? 30 : 22, u.hp / d.hp, u.o === 0 ? '#7fd35a' : '#d84a3a');
+}
 function drawUnit(u, selected) {
   if (u.k === 'exp') return drawExp(u, selected);
+  if (u.k && UNIT[u.k]) return drawMil(u, selected);
   const sx = isoX(u.x, u.y), sy = isoY(u.x, u.y) + 2;
   let pose = 'stand', rot = 0, bob = 0, legs = 1, walking = false;
   const t = NOW + u.anim;
@@ -141,10 +159,10 @@ function drawExp(u, selected) {
   if (selected || u.hp < EXP.hp) bar(sx, sy - EXP.h - 12, 26, u.hp / EXP.hp, '#7fd35a');
 }
 // padlá jednotka – leží CORPSE sekúnd, na konci pomaly zmizne
-const DEAD_W = { vil: 52 };   // šírka ležiaceho tela v bodoch (osadník stojaci má 40 na výšku)
+const DEAD_W = { vil: 52 };   // šírka ležiaceho tela v bodoch (osadník stojaci má 40 na výšku); vojaci: UNIT[k].dead
 function drawCorpse(c) {
   const base = IMG[c.k + '_dead']; if (!base) return;
-  const w = DEAD_W[c.k] || 44, im = c.k === 'vil' ? vilSpr('dead', c.o, w) : spr(c.k + '_dead', w); if (!im) return;
+  const w = UNIT[c.k] ? UNIT[c.k].dead : DEAD_W[c.k] || 44, im = c.k === 'vil' ? vilSpr('dead', c.o, w) : unitSpr(c.k + '_dead', c.o, w); if (!im) return;
   const sx = isoX(c.x, c.y), sy = isoY(c.x, c.y) + 3, left = CORPSE - (S.time - c.t);
   ctx.globalAlpha = CL(left / 4, 0, 1);
   ctx.save(); ctx.translate(sx, sy); ctx.scale(c.dir < 0 ? -1 : 1, 1);
@@ -242,7 +260,7 @@ function draw() {
   for (const [, k, o] of list) k === 0 ? drawNode(o) : k === 1 ? drawBld(o) : k === 2 ? drawUnit(o, selU.has(o.id)) : k === 3 ? drawAnimal(o, o.id === selId) : k === 4 ? drawTreasure(o, o.id === selId) : drawCorpse(o);
   drawFog();
   // zhromaždisko vybraného centra mesta (alebo pri jeho nastavovaní)
-  const rtc = UI.rally ? BYID.get(UI.rally) : (selObj && selObj.type === 'tc' && selObj.o === 0 ? selObj : null);
+  const rtc = UI.rally ? BYID.get(UI.rally) : (selObj && (selObj.type === 'tc' || (selObj.type && BLD[selObj.type].trains)) && selObj.o === 0 ? selObj : null);
   if (rtc && rtc.rally) drawRally(rtc);
   drawFloats();
   // stavebný ťah (duch budovy) – navrchu, aby bol vždy vidieť
