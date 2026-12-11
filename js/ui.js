@@ -121,7 +121,9 @@ function confirmPlace() {
 // ---------- horná lišta ----------
 function drawTop() {
   const r = S.pl[0].res;
-  $('res').innerHTML = ['f', 'w', 's', 'g'].map(k => `<span>${icon(RES[k].icon, 'ti')}${Math.floor(r[k])}</span>`).join('') +
+  // pšenica sa ukáže, až keď máš farmu alebo nejakú pšenicu
+  const ks = ['f', 'w', 's', 'g'].concat(r.p >= 1 || S.blds.some(b => b.o === 0 && b.type === 'farm') ? ['p'] : []);
+  $('res').innerHTML = ks.map(k => `<span>${icon(RES[k].icon, 'ti')}${Math.floor(r[k] || 0)}</span>`).join('') +
     `<span>${icon('ic_house', 'ti')}${pop(0)}/${cap(0)}</span>`;
 }
 
@@ -199,7 +201,8 @@ function drawPanel() {
     const t = st.o, g = guardsOf(t), c = {}; g.forEach(a => c[ANIMAL[a.an].name] = (c[ANIMAL[a.an].name] || 0) + 1);
     info = `<img class="por" src="assets/treasure${t.v}.png"><div class="pt"><b>Poklad</b><small>${icon(RES[t.k].icon, 'ri')}${t.n} ${RES[t.k].name} · ${g.length ? 'strážia ho: ' + Object.keys(c).map(k => c[k] + '× ' + k).join(', ') : 'nestrážený'} · pošli prieskumníka</small></div>`;
   } else if (st.k === 'enemyUnit') {
-    info = `<img class="por" src="assets/ic_vil.png"><div class="pt"><b>${VIL.name}</b><small>${S.pl[st.o.o].name}</small></div>`;
+    const ex = st.o.k === 'exp';
+    info = `<img class="por" src="assets/${ex ? 'ic_exp' : 'ic_vil'}.png"><div class="pt"><b>${ex ? EXP.name : VIL.name}</b><small>${S.pl[st.o.o].name}</small></div>`;
   } else {
     const b = st.o, d = BLD[b.type], mine = b.o === 0;
     let sub = mine ? d.desc : S.pl[b.o].name, extra = '';
@@ -231,6 +234,10 @@ function drawPanel() {
       if (mine) acts = ['sheep', 'cow'].map(x => ['ta:' + x, icon(x + '_stand'), ANIMAL[x].name, costHtml(ANIMAL[x].cost), canPay(0, ANIMAL[x].cost) ? '' : 'poor'])
         .concat(pq.length ? [['untra', '✕', 'Zrušiť', 'posledné']] : []);
     } else if (b.type === 'farm') sub = `Obrábajú ${workers(b).length}/${d.slots} · ` + d.desc;
+    else if (b.type === 'mill' && mine) {
+      const n = S.blds.filter(x => x.o === 0 && x.type === 'mill' && x.done >= 1).length, w = Math.floor(plOf(0).res.p || 0);
+      sub = `Pšenica na sklade ${w} · ${w > 0 ? `mlyny (${n}) melú ${n * d.grind}/s na chlieb` : 'čaká na pšenicu z fariem'}`;
+    }
     info = `<img class="por" src="assets/${bldIcon(b.type)}.png"><div class="pt"><b>${d.name}</b><small>${sub}</small>${extra}</div>`;
     sig += b.done >= 1 ? 'd' : 'u'; sig += acts.map(a => a[0] + a[4]).join();
   }

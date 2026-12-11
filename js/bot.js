@@ -1,4 +1,4 @@
-// ===== Bot (počítačový súper) – zatiaľ len hospodári (rešpektuje limity osadníkov na surovine) =====
+// ===== Bot (počítačový súper) – zatiaľ len hospodári; celý vek 1 príde v častiach E2–E4 =====
 function bot(o) {
   const pl = S.pl[o], r = pl.res;
   const tc = S.blds.find(b => b.o === o && b.type === 'tc' && b.done >= 1);
@@ -8,9 +8,13 @@ function bot(o) {
   const busy = S.blds.some(b => b.o === o && b.done < 1);
   const cx = tc.x + 1.5, cy = tc.y + 1.5;
 
-  if (tc.q < 2) train(o, tc);
+  const df = DIFF[pl.diff == null ? 1 : pl.diff];
+  if (tc.q < 2 && pop(o) + tc.q < df.vil) train(o, tc);
+  const mills = S.blds.filter(b => b.o === o && b.type === 'mill');
   if (!busy) {
     if (cap(o) - pop(o) - tc.q <= 2 && cap(o) < POP_MAX && r.w >= BLD.house.cost.w) botBuild(o, 'house', my, tc);
+    // farmy dávajú pšenicu – bez mlyna by nemal jedlo
+    else if (farms.some(b => b.done >= 1) && (!mills.length || (r.p > 250 && mills.every(b => b.done >= 1))) && canPay(o, BLD.mill.cost)) botBuild(o, 'mill', my, tc);
     else if (!nearestFree('f', cx, cy, null, 12) && farms.length * BLD.farm.slots < my.length / 2 && r.w >= BLD.farm.cost.w) botBuild(o, 'farm', my, tc);
   }
   // rozdelenie práce

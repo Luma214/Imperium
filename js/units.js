@@ -9,6 +9,24 @@ const rectDist = (u, x, y, s) => D(u.x, u.y, CL(u.x, x, x + s), CL(u.y, y, y + s
 function canPay(o, c) { const r = S.pl[o].res; for (const k in c) if (r[k] < c[k]) return false; return true; }
 function pay(o, c) { if (!canPay(o, c)) return false; const r = S.pl[o].res; for (const k in c) r[k] -= c[k]; return true; }
 function refund(o, c) { const r = S.pl[o].res; for (const k in c) r[k] += c[k]; }
+// pripíše zozbierané suroviny (aj do skóre kráľovstva)
+function gain(o, k, n) {
+  const p = S.pl[o]; p.res[k] = (p.res[k] || 0) + n; p.got = (p.got || 0) + n;
+  if (o === 0) S.stats.gathered[k] = (S.stats.gathered[k] || 0) + n;
+  ev('gather', { o, k, n });
+}
+// mlyn: melie pšenicu na chlieb (jedlo), každý hotový mlyn 3 za sekundu
+let millWarn = 0;
+function upMills(dt) {
+  S.pl.forEach((p, o) => {
+    const n = S.blds.filter(b => b.o === o && b.type === 'mill' && b.done >= 1).length;
+    if (!n) { if (o === 0 && p.res.p >= 100 && S.time - millWarn > 90) { millWarn = S.time; msg('Pšenica sa hromadí – postav mlyn'); } return; }
+    p.mg = (p.mg || 0) + n * BLD.mill.grind * dt;
+    const k = Math.min(Math.floor(p.mg), Math.floor(p.res.p || 0));
+    if (k > 0) { p.res.p -= k; p.res.f += k; p.mg -= k; if (o === 0) S.stats.bread = (S.stats.bread || 0) + k; ev('bread', { o, n: k }); }
+    if ((p.res.p || 0) < 1) p.mg = Math.min(p.mg, 1);
+  });
+}
 function missing(o, c) { const r = S.pl[o].res; for (const k in c) if (r[k] < c[k]) return 'Málo: ' + RES[k].name; return ''; }
 
 function nearestNode(k, x, y, max = 1e9) {
@@ -136,11 +154,11 @@ function upUnit(u, dt) {
         let n = Math.floor(u.t); u.t -= n;
         if (t.t && !NODE[t.t].inf) { n = Math.min(n, t.a); t.a -= n; }
         if (t.an) { n = Math.min(n, Math.ceil(t.food)); t.food -= n; }
-        S.pl[u.o].res[u.ck] += n;
-        if (u.o === 0) S.stats.gathered[u.ck] += n;
-        ev('gather', { o: u.o, k: u.ck, n });
+        // farma dáva pšenicu (na jedlo ju zmelie mlyn), ostatné idú priamo do zásob
+        const rk2 = rk === 'farm' ? 'p' : u.ck;
+        gain(u.o, rk2, n);
         u.fl = (u.fl || 0) + n;
-        if (u.fl >= FLOAT_N) { u.fl -= FLOAT_N; if (u.o === 0) addFloat(u, FLOAT_N, u.ck, t.an ? 'ic_meat' : 0); }
+        if (u.fl >= FLOAT_N) { u.fl -= FLOAT_N; if (u.o === 0) addFloat(u, FLOAT_N, rk2, t.an ? 'ic_meat' : 0); }
         if (t.t && !NODE[t.t].inf && t.a <= 0) { removeNode(t); u.gk = null; }
         if (t.an && t.food <= 0) { removeAnimal(t); u.gk = null; }
       }

@@ -58,7 +58,8 @@ function toast(t) {
 // udalosti z hry
 window.gameEvent = (type, d) => {
   const T = PROF.tot;
-  if (type === 'gather' && d.o === 0) { T[d.k] += d.n; addXP(d.n * XP.res); }
+  if (type === 'gather' && d.o === 0) { T[d.k] = (T[d.k] || 0) + d.n; if (d.k !== 'p') addXP(d.n * XP.res); }
+  else if (type === 'bread' && d.o === 0) { T.f += d.n; T.bread = (T.bread || 0) + d.n; addXP(d.n * XP.res); }
   else if (type === 'built' && d.o === 0) { T.built++; T['b_' + d.type] = (T['b_' + d.type] || 0) + 1; addXP(XP.build); }
   else if (type === 'trained' && d.o === 0) { T.trained++; addXP(XP.vil); }
   else if (type === 'treasure' && d.o === 0) { T.treasures = (T.treasures || 0) + 1; addXP(XP.treasure); }

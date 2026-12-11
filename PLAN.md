@@ -14,7 +14,7 @@ Webová stratégia (štýl Stronghold / Age of Empires 3) pre iPhone, GitHub Pag
 - Animácie kódom (pohyb, kývanie nástroja) zo 4 póz: vil_stand, vil_walk, vil_chop, vil_carry
 
 ## Assets
-oak1-3, pine1-3, stone1-3, gold1-3, berry1-3, grass1-4 (izometrické dlaždice), towncenter, house1-2, farm, barracks, market, tower_wood, tower_stone, vil_*, ic_food/wood/stone/gold/house/farm/tc/vil (ikonky). Nepoužité zatiaľ: barracks, market, tower_wood, tower_stone (zamknuté v menu stavieb). Použité od v0.5b/c: deer_*, cow_*, sheep_*, pen, ic_pen, ic_meat, wolf_*, bear_*, exp_*, ic_exp, treasure1–4.
+oak1-3, pine1-3, stone1-3, gold1-3, berry1-3, grass1-4 (izometrické dlaždice), towncenter, house1-2, farm, barracks, market, tower_wood, tower_stone, vil_*, ic_food/wood/stone/gold/house/farm/tc/vil (ikonky). Od v0.5e1: mill, ic_mill. Nepoužité zatiaľ: barracks, market, tower_wood, tower_stone (zamknuté v menu stavieb). Použité od v0.5b/c: deer_*, cow_*, sheep_*, pen, ic_pen, ic_meat, wolf_*, bear_*, exp_*, ic_exp, treasure1–4.
 
 ## Cieľ
 Všetky funkcie Age of Empires 3 DE na mobile (nie grafika ani animácie, ale funkcie), so súčasnou grafikou. Pomaly, ale isto a poriadne.
@@ -47,8 +47,11 @@ Každý vek sa **úplne dokončí** (hospodárstvo, budovy, vylepšenia, bot) a 
 - ✅ **B – zvieratá** (v0.5b, 11. 12. 2026): stáda jeleňov (2 pri každej základni + po mape), lov – osadník strieľa z 3 políčok (12 poškodenia / 1,5 s, jeleň 36 životov, 400 jedla), stádo pri zásahu uteká, spracovanie 0,84/s, 5 osadníkov na zviera. Ohrada 3×3 (200 dreva, 30 s): ovca 100 jedla → 300, krava 200 → 600, priberajú stále, pri ohrade 5× rýchlejšie (10 zvierat naraz); zabitie a spracovanie 2,0/s. Ďalšie zviera sa berie samo.
 - ✅ **C – prieskumník, poklady a hmla vojny** (v0.5c, 11. 12. 2026): hmla vojny (čierne = neobjavené, stmavené = teraz nevidíš; dohľad osadník 6, prieskumník 10, centrum 10, budova 5), prieskumník (300 životov, útok 15 / 1,5 s, rýchly, nezaberá obyvateľa, keď padne, vráti sa do centra o 60 s, mimo boja sa lieči), poklady 1–4 (100–400 surovín) so strážcami ako v AoE3 – napadnú každého do 4,5 políčka od pokladu, prenasledujú do 8 (vlk 80 životov / 6 útok, medveď 220 / 14), osadník 150 životov a môže padnúť. Poklady nie sú pri baniach, lomoch ani kríkoch.
 - ✅ **D – trh, vylepšenia, postup do veku** (v0.5d, 11. 12. 2026): trh 3×3 (350 dreva, 45 s) – kúpa/predaj 100 jedla, dreva, kameňa za zlato (začína 100, kúpa +5, predaj −5, predaj za 70 % ceny, ceny sa vracajú k 100). Vylepšenia na trhu (ako AoE3 vek 1): Lovecké psy (lov +10 %), Rámová píla (drevo +10 %), Ryžovanie zlata (+10 %), Kamenárske dláta (kameň +10 %), Zberačské koše (bobule +10 %). Postup do Koloniálneho veku v centre mesta: 800 jedla, 40 s.
-- ⏳ **Mlyn** (pšenica z farmy → chlieb): čaká na obrázky mill.png a ic_mill.png z Gemini.
-- **E – bot** (v0.5e): bot hrá celý vek 1 (hospodárstvo, lov, ohrada, poklady, vylepšenia, postup do veku 2), 5 obtiažností, tabuľka kráľovstiev.
+- ✅ **Opravy + mlyn** (v0.5e1, 11. 12. 2026): trh už nie je v menu stavieb dvakrát, nepriateľský prieskumník sa ukazuje správne, texty verzií v menu podľa plánu. **Mlyn** 3×3 (200 dreva + 50 kameňa, 40 s): farma dáva **pšenicu** (nová surovina v lište, ikonka farmy), každý hotový mlyn ju melie na chlieb = jedlo 3/s. Bez mlyna sa pšenica hromadí (upozornenie). Bot si mlyn postaví sám.
+- ✅ **E1 – kráľovstvá a obtiažnosti** (v0.5e1): 5 obtiažností v menu Dobyvateľ (pamätá si výber), bot dostane náhodné kráľovstvo z 22 civilizácií AoE3 (Britská ríša, Francúzske kráľovstvo, Španielska koruna, Portugalské kráľovstvo, Holandská republika, Nemecké kniežatstvá, Ruské cárstvo, Osmanská ríša, Švédske kráľovstvo, Talianske štáty, Maltézsky rád, Aztécka ríša, Inkská ríša, Irokézsky spolok, Lakotský národ, Čínska ríša, Japonský šógunát, Mughalská ríša, Etiópska ríša, Hauská ríša, Mexická republika, Spojené štáty). Tlačidlo 👑 v lište = tabuľka kráľovstiev (poradie, vek, skóre, obyvatelia). Skóre = zozbierané/10 + cena hotových budov/10 + obyvatelia×10 + vylepšenia×50 + (vek−1)×400. Obtiažnosť zatiaľ mení, ako často bot rozmýšľa a koľko má najviac osadníkov.
+- **E2 – hospodárstvo bota** (v0.5e2): stály tréning, domy včas, rozdelenie práce podľa fázy (bobule → lov jeleňov → farmy + mlyny, drevo, zlato; kameň len na potrebu), ohrada od Stredného.
+- **E3 – prieskumník bota** (v0.5e3): špirála po mape, poklady, ktorých strážcov porazí, ústup pri málo životoch; bot vidí len to, čo objavil (vlastná hrubá mapa objavenia).
+- **E4 – trh, vylepšenia, vek 2** (v0.5e4): trh, vylepšenia podľa toho, čo najviac zbiera, obchod (od Ťažkého), postup do Koloniálneho veku; doladenie obtiažností podľa tabuľky DIFF v data.js.
 
 ### 2. Koloniálny vek (v0.6)
 Železo (ruda z baní), kasárne, stajne, prvé vojenské jednotky (pešiak, lukostrelec, jazdec), životy jednotiek a budov, boj (kameň–papier–nožnice), centrum mesta strieľa, zvon (osadníci do centra), drevená veža, bot útočí, výhra/prehra. Vylepšenia veku 2. Pred začatím: zoznam obrázkov + prompty pre Gemini.
@@ -75,6 +78,6 @@ Ladenie – vyváženie, výkon, opravy podľa testov.
 - `index.html` – len kostra stránky, `css/style.css` – vzhľad
 - `js/data.js` – ceny, budovy, zdroje, tituly, XP · `js/assets.js` – načítanie a prefarbenie spritov
 - `js/map.js` – mapa, izometria, generovanie, hľadanie cesty (A*) · `js/units.js` – osadníci, budovy, príkazy
-- `js/tech.js` – vylepšenia, trh, veky · `js/animals.js` – zvieratá, lov, ohrada · `js/explore.js` – hmla vojny, prieskumník, poklady, strážcovia · `js/bot.js` – súper · `js/render.js` – kreslenie · `js/input.js` – dotyk/myš · `js/ui.js` – horná lišta a panel výberu
+- `js/tech.js` – vylepšenia, trh, veky · `js/animals.js` – zvieratá, lov, ohrada · `js/explore.js` – hmla vojny, prieskumník, poklady, strážcovia · `js/bot.js` – súper · `js/kingdoms.js` – skóre a tabuľka kráľovstiev · `js/render.js` – kreslenie · `js/input.js` – dotyk/myš · `js/ui.js` – horná lišta a panel výberu
 - `js/profile.js` – Panovník, XP, Kronika činov · `js/menu.js` – menu a nastavenia · `js/minimap.js` – minimapa · `js/main.js` – slučka a ukladanie
 - Uloženie: `imperium2` (hra), `imperium_profil` (profil, nastavenia)

@@ -60,9 +60,9 @@ function spawnTreasures(bases) {
   }
 }
 function takeTreasure(u, t) {
-  S.pl[u.o].res[t.k] += t.n;
+  gain(u.o, t.k, t.n);
   if (u.o === 0) {
-    S.stats.gathered[t.k] += t.n; addFloat(u, t.n, t.k);
+    addFloat(u, t.n, t.k);
     msg('Poklad: +' + t.n + ' ' + RES[t.k].name);
   }
   ev('treasure', { o: u.o, k: t.k, n: t.n });

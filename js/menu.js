@@ -1,10 +1,10 @@
 // ===== Hlavné menu, Dobyvateľ, Panovník, Kronika činov, Nastavenia =====
 const M = $('menu');
-let menuOpts = { size: 96 };
+let menuOpts = { size: 96, diff: SET.diff == null ? 1 : SET.diff };
 
 function showMenu(screen) {
   window.PAUSED = true; UI.place = null; save(); saveProf();
-  M.hidden = false; $('top').style.visibility = $('panel').style.visibility = $('zoom').style.visibility = $('mini').style.visibility = 'hidden';
+  M.hidden = false; $('tab').hidden = true; $('top').style.visibility = $('panel').style.visibility = $('zoom').style.visibility = $('mini').style.visibility = 'hidden';
   renderMenu(screen || 'main');
 }
 function hideMenu() {
@@ -28,7 +28,7 @@ function renderMenu(scr) {
       <div class="mlist">
         ${canCont ? `<button class="mb gold" data-m="cont">▶ Pokračovať</button>` : ''}
         <button class="mb" data-m="dob">⚔️ Dobyvateľ<small>bitka proti botom</small></button>
-        <button class="mb lock" data-m="vek">♾️ Vek bez konca<small>pripravujeme – v1.0</small></button>
+        <button class="mb lock" data-m="vek">♾️ Vek bez konca<small>pripravujeme – v1.1</small></button>
         <button class="mb" data-m="prof">👑 Panovník<small>tvoj profil a titul</small></button>
         <button class="mb" data-m="kron">📜 Kronika činov<small>${Object.keys(PROF.ach).length} / ${ACH.length} činov</small></button>
         <button class="mb" data-m="set">⚙️ Nastavenia</button>
@@ -38,8 +38,9 @@ function renderMenu(scr) {
     h = `<h3>⚔️ Dobyvateľ</h3><div class="card">
       <p>Postav ríšu skôr než súper. Boj, výhra a prehra prídu vo verzii 0.6 – zatiaľ si zmeráš sily v hospodárení. Lomy a zlaté bane sa nikdy neminú, ale je ich málo – dobre si ich stráž.</p>
       <label>Veľkosť mapy</label><div class="seg">${sz.map(([v, n]) => `<button data-sz="${v}" class="${menuOpts.size === v ? 'on' : ''}">${n}</button>`).join('')}</div>
-      <label>Súperi</label><div class="seg"><button class="on">1 bot</button><button class="dis">2–7 (v0.9)</button></div>
-      <label>Obtiažnosť</label><div class="seg"><button class="on">Ľahká</button><button class="dis">ďalšie (v0.9)</button></div>
+      <label>Súperi</label><div class="seg"><button class="on">1 bot</button><button class="dis">2–7 (v1.0)</button></div>
+      <label>Obtiažnosť bota</label><div class="seg wrap">${DIFF.map((d, i) => `<button data-df="${i}" class="${menuOpts.diff === i ? 'on' : ''}">${d.name}</button>`).join('')}</div>
+      <small class="hint">Súper dostane náhodné kráľovstvo (podľa civilizácií AoE3). Poradie uvidíš cez 👑 v hornej lište.</small>
       </div><button class="mb gold" data-m="start">Začať hru</button>${back}`;
   } else if (scr === 'prof') {
     const T = PROF.tot;
@@ -76,14 +77,15 @@ M.addEventListener('click', e => {
   const t = e.target.closest('button,[data-m]'); if (!t) return;
   const m = t.dataset.m;
   if (t.dataset.sz) { menuOpts.size = +t.dataset.sz; renderMenu('dob'); return; }
+  if (t.dataset.df) { menuOpts.diff = SET.diff = +t.dataset.df; saveProf(); renderMenu('dob'); return; }
   if (t.dataset.sp) { SET.speed = +t.dataset.sp; saveProf(); renderMenu('set'); return; }
   if (t.dataset.gr) { SET.grid = t.dataset.gr === '1'; saveProf(); renderMenu('set'); return; }
   if (!m) return;
   if (m === 'cont') { if (!S && !loadGame()) { msg('Uloženú hru sa nepodarilo načítať'); return; } hideMenu(); }
-  else if (m === 'vek') msg('Vek bez konca príde vo verzii 0.7');
+  else if (m === 'vek') msg('Vek bez konca príde vo verzii 1.1');
   else if (m === 'start') {
     if ((S || hasSave()) && !confirm('Začať novú hru? Rozohraná hra sa prepíše.')) return;
-    startGame({ size: menuOpts.size, players: 2, mode: 'dobyvatel' }); hideMenu();
+    startGame({ size: menuOpts.size, players: 2, mode: 'dobyvatel', diff: menuOpts.diff }); hideMenu();
     msg('Ťukni na osadníka a potom na strom, kríky alebo kameň');
   } else if (m === 'delsave') {
     if (confirm('Naozaj vymazať uloženú hru?')) { localStorage.removeItem(SAVE_KEY); S = null; msg('Uložená hra vymazaná'); renderMenu('main'); }

@@ -1,19 +1,33 @@
 // ===== Imperium: Zrod Ríše – dáta hry (ceny, budovy, suroviny, tituly) =====
-const VERZIA = '0.5d';
+const VERZIA = '0.5e1';
 
 // Izometrická dlaždica 2:1
 const TW = 64, TH = 32;
 
 // Farby hráčov (0 = ty)
 const PCOL = ['#2f6fe0', '#d83a2e', '#e0b02f', '#3aa04a', '#8e44c8', '#e07a2f'];
-const PNAME = ['Ty', 'Severné kráľovstvo', 'Zlatá ríša', 'Zelená marka', 'Purpurové vojvodstvo', 'Oranžová únia'];
+const PNAME = ['Ty', 'Severné kráľovstvo', 'Zlatá ríša', 'Zelená marka', 'Purpurové vojvodstvo', 'Oranžová únia'];   // staré mená (v0.5d)
+// Kráľovstvá botov – slovenské názvy podľa civilizácií Age of Empires 3 DE
+const KINGDOMS = ['Britská ríša', 'Francúzske kráľovstvo', 'Španielska koruna', 'Portugalské kráľovstvo', 'Holandská republika', 'Nemecké kniežatstvá',
+  'Ruské cárstvo', 'Osmanská ríša', 'Švédske kráľovstvo', 'Talianske štáty', 'Maltézsky rád', 'Aztécka ríša', 'Inkská ríša', 'Irokézsky spolok',
+  'Lakotský národ', 'Čínska ríša', 'Japonský šógunát', 'Mughalská ríša', 'Etiópska ríša', 'Hauská ríša', 'Mexická republika', 'Spojené štáty'];
+// Obtiažnosti bota. think = ako často rozhoduje (s), vil = najviac osadníkov, hunt = loví, pen = ohrada,
+// techs = koľko vylepšení, trade = obchoduje na trhu, ageVil = s koľkými osadníkmi ide do veku 2, ageMin = najskôr v minúte
+const DIFF = [
+  { name: 'Najľahší', think: 4,   vil: 15, hunt: 0, pen: 0, techs: 0, trade: 0, ageVil: 14, ageMin: 25 },
+  { name: 'Ľahký',    think: 3,   vil: 25, hunt: 1, pen: 0, techs: 2, trade: 0, ageVil: 18, ageMin: 16 },
+  { name: 'Stredný',  think: 2,   vil: 40, hunt: 1, pen: 1, techs: 5, trade: 0, ageVil: 20, ageMin: 11 },
+  { name: 'Ťažký',    think: 1.5, vil: 60, hunt: 1, pen: 1, techs: 5, trade: 1, ageVil: 20, ageMin: 8 },
+  { name: 'Najťažší', think: 1,   vil: 99, hunt: 1, pen: 1, techs: 5, trade: 1, ageVil: 20, ageMin: 6 }
+];
 
 // Suroviny
 const RES = {
   f: { name: 'jedlo', icon: 'ic_food' },
   w: { name: 'drevo', icon: 'ic_wood' },
   s: { name: 'kameň', icon: 'ic_stone' },
-  g: { name: 'zlato', icon: 'ic_gold' }
+  g: { name: 'zlato', icon: 'ic_gold' },
+  p: { name: 'pšenica', icon: 'ic_farm' }    // z farmy, mlyn ju melie na chlieb (jedlo)
 };
 
 // Prírodné zdroje na mape
@@ -38,7 +52,9 @@ const BLD = {
   house:    { name: 'Dom', s: 2, cost: { w: 30 }, time: 10, imgs: ['house1', 'house2'], icon: 'ic_house', pop: 5, w: 1.1,
               desc: '+5 obyvateľov.' },
   farm:     { name: 'Farma', s: 3, cost: { w: 150 }, time: 20, imgs: ['farm'], icon: 'ic_farm', walk: true, w: 1.05, slots: 5,
-              desc: 'Pšenica – nekonečný zdroj jedla pre 5 osadníkov.' },
+              desc: 'Pšenica pre 5 osadníkov, nikdy sa neminie. Na jedlo ju zmelie mlyn.' },
+  mill:     { name: 'Mlyn', s: 3, cost: { w: 200, s: 50 }, time: 40, imgs: ['mill'], icon: 'ic_mill', w: 1.05, grind: 3,
+              desc: 'Melie pšenicu z fariem na chlieb (jedlo) – 3 za sekundu.' },
   pen:      { name: 'Ohrada', s: 3, cost: { w: 200 }, time: 30, imgs: ['pen'], icon: 'ic_pen', w: 1.05, fatten: 10,
               desc: 'Trénuje ovce a kravy. Pri ohrade priberajú rýchlejšie (naraz 10 zvierat).' },
   barracks: { name: 'Kasárne', s: 3, lock: 'v0.6', imgs: ['barracks'], w: 1.1 },
@@ -49,7 +65,7 @@ const BLD = {
 };
 // Veľkosti mapy (dlaždice na stranu)
 const MAP_SIZES = [[64, 'Malá'], [96, 'Stredná'], [144, 'Veľká'], [216, 'Obrovská']];
-const BUILD_MENU = ['house', 'farm', 'pen', 'market', 'tc', 'barracks', 'market', 'tower_wood', 'tower_stone'];
+const BUILD_MENU = ['house', 'farm', 'mill', 'pen', 'market', 'tc', 'barracks', 'tower_wood', 'tower_stone'];
 
 // Zvieratá. h = výška obrázka v bodoch, food = jedlo (pri domácich na začiatku), max = po vykŕmení
 // fat = priberanie za sekundu (pri ohrade ×5), slots = koľko osadníkov naraz spracúva zabité zviera
@@ -113,7 +129,8 @@ const ASSETS = [
   'deer_stand', 'deer_walk', 'deer_dead', 'cow_stand', 'cow_walk', 'cow_dead', 'sheep_stand', 'sheep_walk', 'sheep_dead',
   'pen', 'ic_pen', 'ic_meat',
   'wolf_stand', 'wolf_walk', 'wolf_attack', 'wolf_dead', 'bear_stand', 'bear_walk', 'bear_attack', 'bear_dead',
-  'exp_stand', 'exp_walk', 'exp_attack', 'ic_exp', 'treasure1', 'treasure2', 'treasure3', 'treasure4'
+  'exp_stand', 'exp_walk', 'exp_attack', 'ic_exp', 'treasure1', 'treasure2', 'treasure3', 'treasure4',
+  'mill', 'ic_mill'
 ];
 
 // pomocné funkcie
