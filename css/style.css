@@ -1,0 +1,56 @@
+/* ===== Imperium: Zrod Ríše – vzhľad ===== */
+:root { --wood: #3a2817; --wood2: #5a3d22; --gold: #d9b45a; --parch: #efe2c0; --ink: #f3ead2; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #1d2b14; font-family: Georgia, 'Times New Roman', serif; color: var(--ink);
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+canvas { display: block; touch-action: none; }
+button { font-family: inherit; color: inherit; }
+
+/* horná lišta */
+#top { position: fixed; top: 0; left: 0; right: 0; padding: calc(env(safe-area-inset-top) + 4px) calc(env(safe-area-inset-right) + 8px) 4px calc(env(safe-area-inset-left) + 8px);
+  background: linear-gradient(#2c1e10f0, #3a2817e6); border-bottom: 2px solid #8a6a3a; display: flex; align-items: center; gap: 8px; }
+#bMenu { background: var(--wood2); border: 1px solid #a7804f; border-radius: 8px; width: 38px; height: 34px; font-size: 18px; flex: 0 0 auto; }
+#res { display: flex; gap: 10px; flex-wrap: wrap; font-size: 15px; font-weight: bold; justify-content: center; flex: 1; }
+#res span { display: flex; align-items: center; gap: 3px; }
+img.ti { width: 22px; height: 22px; border-radius: 3px; }
+img.ri { width: 14px; height: 14px; border-radius: 2px; vertical-align: -2px; margin-right: 1px; }
+
+#msg { position: fixed; left: 50%; transform: translateX(-50%); top: calc(env(safe-area-inset-top) + 52px); background: rgba(20, 12, 4, .8); border: 1px solid #8a6a3a;
+  padding: 7px 14px; border-radius: 12px; font-size: 14px; opacity: 0; transition: opacity .3s; pointer-events: none; max-width: 90vw; text-align: center; z-index: 5; }
+
+/* panel výberu dole */
+#panel { position: fixed; left: 0; right: 0; bottom: 0; background: linear-gradient(#3a2817f2, #24180cf5); border-top: 2px solid #8a6a3a;
+  padding: 6px calc(env(safe-area-inset-right) + 8px) calc(env(safe-area-inset-bottom) + 6px) calc(env(safe-area-inset-left) + 8px); display: flex; flex-direction: column; gap: 6px; }
+#pinfo { display: flex; gap: 8px; align-items: center; min-height: 50px; }
+img.por { width: 50px; height: 50px; object-fit: contain; border: 2px solid #8a6a3a; border-radius: 6px; background: #00000055; flex: 0 0 auto; }
+.pt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.pt b { font-size: 16px; color: var(--gold); }
+.pt small { font-size: 12.5px; line-height: 1.3; opacity: .95; }
+.pb { height: 7px; background: #0008; border-radius: 4px; overflow: hidden; border: 1px solid #0006; margin-top: 2px; }
+.pb i { display: block; height: 100%; background: #f2c53d; transition: width .2s; }
+.no { color: #ff8a7a; }
+#pact { display: flex; gap: 6px; overflow-x: auto; -webkit-overflow-scrolling: touch; min-height: 0; }
+#pact:empty { display: none; }
+.ab { flex: 0 0 auto; width: 70px; height: 78px; background: linear-gradient(#6b4a2b, #4a3019); border: 1px solid #a7804f; border-radius: 9px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 3px; }
+.ab:active { filter: brightness(1.3); }
+.ab img { width: 38px; height: 38px; object-fit: contain; border-radius: 4px; }
+.ab img.ri { width: 13px; height: 13px; border-radius: 2px; }
+.ab .big { font-size: 26px; line-height: 38px; }
+.ab .n { font-size: 11px; font-weight: bold; white-space: nowrap; overflow: hidden; max-width: 66px; text-overflow: ellipsis; }
+.ab .c { font-size: 10px; white-space: nowrap; }
+.ab.poor { opacity: .75; }
+.ab.lock { filter: grayscale(1); opacity: .5; }
+
+/* načítanie */
+#loading { position: fixed; inset: 0; background: #1a120a; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; z-index: 50; }
+#loading h1 { font-size: 30px; color: var(--gold); margin: 0; text-align: center; }
+.lb { width: 60%; height: 10px; border: 1px solid #8a6a3a; border-radius: 6px; overflow: hidden; }
+#lbar { height: 100%; width: 0; background: var(--gold); }
+
+/* na šírku: info vľavo, tlačidlá vpravo */
+@media (orientation: landscape) and (max-height: 500px) {
+  #panel { flex-direction: row; align-items: center; }
+  #pinfo { width: 36%; flex: 0 0 auto; }
+  #pact { flex: 1; }
+  .ab { height: 70px; }
+}

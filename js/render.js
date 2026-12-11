@@ -1,0 +1,154 @@
+// ===== Kreslenie: izometrická mapa so spritmi =====
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+let dpr = 1, VW = 0, VH = 0;
+const cam = { x: 0, y: 0, z: 1 };
+let HIT = [];          // čo je kde na obrazovke (na ťukanie), poradie = poradie kreslenia
+let NOW = 0;           // čas animácií (s)
+
+function resize() {
+  dpr = Math.min(3, window.devicePixelRatio || 1); VW = innerWidth; VH = innerHeight;
+  cv.width = VW * dpr; cv.height = VH * dpr; cv.style.width = VW + 'px'; cv.style.height = VH + 'px';
+}
+addEventListener('resize', () => { resize(); clampCam(); });
+resize();
+
+const toScreen = (x, y) => [(isoX(x, y) - cam.x) * cam.z, (isoY(x, y) - cam.y) * cam.z];
+const toWorld = (sx, sy) => unIso(sx / cam.z + cam.x, sy / cam.z + cam.y);
+function centerCam(x, y) { cam.x = isoX(x, y) - VW / 2 / cam.z; cam.y = isoY(x, y) - VH / 2 / cam.z; clampCam(); }
+function clampCam() {
+  if (!S) return;
+  const m = 200;
+  cam.x = CL(cam.x, -S.mh * TW / 2 - m, S.mw * TW / 2 - VW / cam.z + m);
+  cam.y = CL(cam.y, -m - 60, (S.mw + S.mh) * TH / 2 - VH / cam.z + m + 120);
+}
+
+function diamond(x, y, w, h) {   // obrys políčok v dlaždicových súradniciach
+  ctx.beginPath();
+  ctx.moveTo(isoX(x, y), isoY(x, y)); ctx.lineTo(isoX(x + w, y), isoY(x + w, y));
+  ctx.lineTo(isoX(x + w, y + h), isoY(x + w, y + h)); ctx.lineTo(isoX(x, y + h), isoY(x, y + h)); ctx.closePath();
+}
+function bar(x, y, w, p, col) {
+  ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(x - w / 2 - 1, y - 1, w + 2, 6);
+  ctx.fillStyle = col || '#f2c53d'; ctx.fillRect(x - w / 2, y, w * CL(p, 0, 1), 4);
+}
+
+// ---------- jednotlivé objekty ----------
+function nodeSprite(n) { const d = NODE[n.t]; return spr(d.imgs[n.v % d.imgs.length], Math.round(TW * d.w)); }
+function drawNode(n) {
+  const im = nodeSprite(n); if (!im) return;
+  const sx = isoX(n.x + .5, n.y + .5), sy = isoY(n.x + .5, n.y + .5) + 7;
+  const x0 = sx - im.dw / 2, y0 = sy - im.dh;
+  ctx.drawImage(im, x0, y0, im.dw, im.dh);
+  HIT.push({ o: n, x0, y0, x1: x0 + im.dw, y1: sy });
+}
+function bldSprite(b) { const d = BLD[b.type]; return spr(d.imgs[b.v % d.imgs.length], Math.round(d.s * TW * d.w)); }
+function drawBld(b) {
+  const d = BLD[b.type], im = bldSprite(b); if (!im) return;
+  const sx = isoX(b.x + d.s, b.y + d.s), sy = isoY(b.x + d.s, b.y + d.s) + 4;
+  const x0 = sx - im.dw / 2, y0 = sy - im.dh;
+  if (b.done < 1) {
+    // rozostavaná: priesvitný obrys + vyrastá od zeme
+    ctx.globalAlpha = .28; ctx.drawImage(im, x0, y0, im.dw, im.dh); ctx.globalAlpha = 1;
+    const p = .12 + .88 * b.done, hh = im.dh * p;
+    ctx.drawImage(im, 0, im.height * (1 - p), im.width, im.height * p, x0, sy - hh, im.dw, hh);
+  } else ctx.drawImage(im, x0, y0, im.dw, im.dh);
+  // vlajka hráča
+  if (b.done >= 1 && d.s > 1 && !d.walk) flag(sx + im.dw * .02, y0 + im.dh * (b.type === 'tc' ? .06 : .1), S.pl[b.o].col);
+  HIT.push({ o: b, x0, y0, x1: x0 + im.dw, y1: sy });
+  if (b.done < 1) bar(sx, y0 - 4, Math.min(60, im.dw * .5), b.done);
+  else if (b.q > 0) bar(sx, y0 - 4, 50, b.qt / VIL.time, '#7fd35a');
+}
+function flag(x, y, col) {
+  ctx.strokeStyle = '#3b2814'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y - 18); ctx.stroke();
+  const w = Math.sin(NOW * 5 + x) * 1.5;
+  ctx.fillStyle = col; ctx.beginPath();
+  ctx.moveTo(x, y - 18); ctx.quadraticCurveTo(x + 6, y - 19 + w, x + 12, y - 16 + w);
+  ctx.lineTo(x + 12, y - 10 + w); ctx.quadraticCurveTo(x + 6, y - 13 + w, x, y - 11); ctx.fill();
+}
+function drawFarm(b) {   // farma je plochá – kreslí sa pod všetko
+  const im = bldSprite(b); if (!im) return;
+  const s = BLD.farm.s, sx = isoX(b.x + s / 2, b.y + s / 2), sy = isoY(b.x + s / 2, b.y + s / 2);
+  ctx.globalAlpha = b.done < 1 ? .35 + .5 * b.done : 1;
+  ctx.drawImage(im, sx - im.dw / 2, sy - im.dh / 2, im.dw, im.dh);
+  ctx.globalAlpha = 1;
+  ctx.strokeStyle = S.pl[b.o].col; ctx.globalAlpha = .55; ctx.lineWidth = 1.5; diamond(b.x + .08, b.y + .08, s - .16, s - .16); ctx.stroke(); ctx.globalAlpha = 1;
+  HIT.push({ o: b, x0: sx - im.dw / 2, y0: sy - im.dh / 2, x1: sx + im.dw / 2, y1: sy + im.dh / 2 });
+  if (b.done < 1) bar(sx, sy - 8, 40, b.done);
+}
+
+const VH_PX = 40;    // výška osadníka v bodoch
+function drawUnit(u, selected) {
+  const sx = isoX(u.x, u.y), sy = isoY(u.x, u.y) + 2;
+  let pose = 'stand', rot = 0, bob = 0;
+  const t = NOW + u.anim;
+  if (u.moving) { pose = u.carry ? 'carry' : (Math.floor(t * 5.5) % 2 ? 'walk' : 'stand'); bob = Math.abs(Math.sin(t * 11)) * 1.5; }
+  else if (u.working) { pose = 'chop'; rot = Math.sin(t * 7) * .13; bob = Math.max(0, Math.sin(t * 7)) * 1; }
+  else if (u.carry) pose = 'carry';
+  const base = IMG['vil_' + pose]; if (!base) return;
+  const im = vilSpr(pose, u.o, Math.round(base.width * VH_PX / base.height));
+  ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.beginPath(); ctx.ellipse(sx, sy, 8, 3.5, 0, 0, 7); ctx.fill();
+  if (selected) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.ellipse(sx, sy, 11, 5, 0, 0, 7); ctx.stroke(); }
+  ctx.save(); ctx.translate(sx, sy - bob); ctx.scale(u.dir < 0 ? -1 : 1, 1); ctx.rotate(rot);
+  ctx.drawImage(im, -im.dw / 2, -im.dh, im.dw, im.dh); ctx.restore();
+  HIT.push({ o: u, x0: sx - 13, y0: sy - VH_PX - 4, x1: sx + 13, y1: sy + 5, unit: 1 });
+  if (selected && u.carry) bar(sx, sy - VH_PX - 9, 22, u.carry / CARRY, '#e9d9a6');
+}
+
+// ---------- celý snímok ----------
+function draw() {
+  NOW = performance.now() / 1000;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = '#1d2b14'; ctx.fillRect(0, 0, VW, VH);
+  if (!S) return;
+  ctx.setTransform(dpr * cam.z, 0, 0, dpr * cam.z, -cam.x * cam.z * dpr, -cam.y * cam.z * dpr);
+  HIT = [];
+  // viditeľný výsek mapy
+  const c = [toWorld(0, 0), toWorld(VW, 0), toWorld(0, VH), toWorld(VW, VH)];
+  const x0 = Math.max(0, Math.floor(Math.min(...c.map(p => p.x))) - 2), x1 = Math.min(S.mw - 1, Math.ceil(Math.max(...c.map(p => p.x))) + 2);
+  const y0 = Math.max(0, Math.floor(Math.min(...c.map(p => p.y))) - 2), y1 = Math.min(S.mh - 1, Math.ceil(Math.max(...c.map(p => p.y))) + 4);
+  const vx0 = cam.x - TW * 3, vx1 = cam.x + VW / cam.z + TW * 3, vy0 = cam.y - TH * 2, vy1 = cam.y + VH / cam.z + TH * 8;
+  const onScr = (x, y) => { const X = isoX(x, y), Y = isoY(x, y); return X > vx0 && X < vx1 && Y > vy0 && Y < vy1; };
+  // tráva
+  const gw = TW + 2;
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+    if (!onScr(x + .5, y + .5)) continue;
+    const im = spr('grass' + (S.ground[x + y * S.mw] + 1), gw);
+    if (im) ctx.drawImage(im, isoX(x, y) - gw / 2, isoY(x, y) - 1, im.dw, im.dh);
+  }
+  if (SET.grid) { ctx.strokeStyle = 'rgba(0,0,0,.12)'; ctx.lineWidth = .5; for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (onScr(x + .5, y + .5)) { diamond(x, y, 1, 1); ctx.stroke(); } }
+  // farmy (ploché)
+  for (const b of S.blds) if (BLD[b.type].walk && onScr(b.x + 1, b.y + 1)) drawFarm(b);
+  // výber pod objektmi
+  const selObj = UI.sel.obj ? BYID.get(UI.sel.obj) : null;
+  if (selObj && !selObj.task) {
+    const s = selObj.type ? BLD[selObj.type].s : 1;
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.6; diamond(selObj.x, selObj.y, s, s); ctx.stroke();
+  }
+  // zoradenie podľa hĺbky
+  const list = [];
+  for (const n of S.nodes) if (n.x >= x0 && n.x <= x1 && n.y >= y0 && n.y <= y1 && onScr(n.x + .5, n.y + .5)) list.push([n.x + n.y + 1, 0, n]);
+  for (const b of S.blds) if (!BLD[b.type].walk) { const s = BLD[b.type].s; if (onScr(b.x + s / 2, b.y + s / 2)) list.push([b.x + b.y + s, 1, b]); }
+  const selU = new Set(UI.sel.units);
+  for (const u of S.units) if (onScr(u.x, u.y)) list.push([u.x + u.y, 2, u]);
+  list.sort((a, b) => a[0] - b[0]);
+  for (const [, k, o] of list) k === 0 ? drawNode(o) : k === 1 ? drawBld(o) : drawUnit(o, selU.has(o.id));
+  // stavebný ťah (duch budovy) – navrchu, aby bol vždy vidieť
+  if (UI.place) drawGhost();
+  // ukazovateľ cieľa príkazu
+  if (UI.ping && NOW - UI.ping.t < .6) {
+    const p = UI.ping, a = 1 - (NOW - p.t) / .6;
+    ctx.strokeStyle = `rgba(255,255,255,${a})`; ctx.lineWidth = 2; ctx.beginPath();
+    ctx.ellipse(isoX(p.x, p.y), isoY(p.x, p.y), 14 * (1.4 - a * .4), 7 * (1.4 - a * .4), 0, 0, 7); ctx.stroke();
+  }
+}
+function drawGhost() {
+  const p = UI.place, d = BLD[p.type], ok = canPlace(p.type, p.x, p.y);
+  ctx.fillStyle = ok ? 'rgba(90,220,90,.35)' : 'rgba(230,60,50,.4)';
+  diamond(p.x, p.y, d.s, d.s); ctx.fill();
+  const im = bldSprite({ type: p.type, v: 0 }); if (!im) return;
+  ctx.globalAlpha = .6;
+  if (d.walk) { const sx = isoX(p.x + d.s / 2, p.y + d.s / 2), sy = isoY(p.x + d.s / 2, p.y + d.s / 2); ctx.drawImage(im, sx - im.dw / 2, sy - im.dh / 2, im.dw, im.dh); }
+  else { const sx = isoX(p.x + d.s, p.y + d.s), sy = isoY(p.x + d.s, p.y + d.s) + 4; ctx.drawImage(im, sx - im.dw / 2, sy - im.dh, im.dw, im.dh); }
+  ctx.globalAlpha = 1;
+}

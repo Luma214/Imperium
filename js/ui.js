@@ -1,0 +1,184 @@
+// ===== Rozhranie: horná lišta, panel výberu (ako v AoE), stavanie =====
+const $ = id => document.getElementById(id);
+let SET = { grid: false, speed: 1 };              // nastavenia (menu.js ich načíta)
+const PROFILE_NAME = () => (window.PROF && PROF.name) || 'Panovník';
+const UI = { sel: { units: [], obj: 0 }, place: null, ping: null, sig: '', lastTap: 0 };
+
+let msgT;
+function msg(t) { const m = $('msg'); m.textContent = t; m.style.opacity = 1; clearTimeout(msgT); msgT = setTimeout(() => m.style.opacity = 0, 2000); }
+const icon = (name, cls = '') => `<img class="${cls}" src="assets/${name}.png" alt="">`;
+const costHtml = (c, o = 0) => Object.keys(c).map(k => `<span class="${S && S.pl[o].res[k] < c[k] ? 'no' : ''}">${icon(RES[k].icon, 'ri')}${c[k]}</span>`).join(' ');
+const bldIcon = t => BLD[t].icon || BLD[t].imgs[0];
+const nodeName = n => NODE[n.t].name;
+
+function selUnits() { return UI.sel.units.map(id => BYID.get(id)).filter(u => u && u.o === 0); }
+function selectUnits(us) { UI.sel = { units: us.map(u => u.id), obj: 0 }; }
+function selectObj(o) { UI.sel = { units: [], obj: o ? o.id : 0 }; }
+
+// ---------- ťuknutie na mapu ----------
+function onTap(sx, sy) {
+  if (window.PAUSED) return;
+  if (UI.place) { const pv = placeView(); cam.x += (sx - pv.x) / cam.z; cam.y += (sy - pv.y) / cam.z; clampCam(); return; }
+  const o = hitTest(sx, sy), us = selUnits(), now = performance.now();
+  if (o && o.task !== undefined) {                       // osadník
+    if (o.o === 0) {
+      if (UI.sel.units.length === 1 && UI.sel.units[0] === o.id && now - UI.lastTap < 450) {
+        const vis = S.units.filter(u => u.o === 0 && onScreen(u.x, u.y));
+        selectUnits(vis); msg('Vybraní osadníci na obrazovke: ' + vis.length);
+      } else selectUnits([o]);
+      UI.lastTap = now;
+    } else selectObj(o);
+    return;
+  }
+  if (us.length) {
+    const own = o && o.type && o.o === 0;
+    if (o && (o.t || own)) {
+      cmdTarget(us, o); setPing(o.x + (o.type ? BLD[o.type].s / 2 : .5), o.y + (o.type ? BLD[o.type].s / 2 : .5));
+      if (o.t) msg('Zbierajú: ' + RES[NODE[o.t].k].name);
+      else if (o.done < 1) msg('Idú stavať: ' + BLD[o.type].name);
+      else if (o.type === 'farm') msg('Idú obrábať farmu');
+      return;
+    }
+    if (!o) { const w = toWorld(sx, sy); cmdMove(us, w.x, w.y); setPing(w.x, w.y); return; }
+  }
+  selectObj(o);
+}
+function setPing(x, y) { UI.ping = { x, y, t: performance.now() / 1000 }; }
+function onScreen(x, y) { const [a, b] = toScreen(x, y); return a > 0 && a < VW && b > 0 && b < VH; }
+
+// ---------- stavanie ----------
+function placeView() { const ph = $('panel').offsetHeight, th = $('top').offsetHeight; return { x: VW / 2, y: th + (VH - ph - th) / 2 }; }
+function startPlace(type) {
+  const d = BLD[type];
+  if (d.lock) { msg(d.name + ' príde vo verzii ' + d.lock); return; }
+  const m = missing(0, d.cost); if (m) { msg(m); return; }
+  UI.place = { type, x: 0, y: 0 }; updatePlace();
+  // presuň pohľad na najbližšie voľné miesto
+  const p = UI.place;
+  if (!canPlace(type, p.x, p.y)) {
+    found: for (let r = 1; r < 14; r++) for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) {
+      if (Math.max(Math.abs(i), Math.abs(j)) !== r || !canPlace(type, p.x + i, p.y + j)) continue;
+      const pv = placeView(), [sx, sy] = toScreen(p.x + i + d.s / 2, p.y + j + d.s / 2);
+      cam.x += (sx - pv.x) / cam.z; cam.y += (sy - pv.y) / cam.z; clampCam(); updatePlace(); break found;
+    }
+  }
+  msg('Posuň mapu a potvrď ✓');
+}
+function updatePlace() {
+  if (!UI.place) return;
+  const pv = placeView(), w = toWorld(pv.x, pv.y), s = BLD[UI.place.type].s;
+  UI.place.x = Math.round(w.x - s / 2); UI.place.y = Math.round(w.y - s / 2);
+}
+function confirmPlace() {
+  const p = UI.place; if (!p) return;
+  let us = selUnits();
+  if (!us.length) {
+    let best = null, bd = 1e9;
+    for (const u of S.units) if (u.o === 0) { const d = D(u.x, u.y, p.x, p.y) + (u.task === 'idle' ? 0 : 30); if (d < bd) { bd = d; best = u; } }
+    if (best) us = [best];
+  }
+  if (!us.length) { msg('Nemáš osadníka, ktorý by staval'); return; }
+  const r = placeBuilding(0, p.type, p.x, p.y, us);
+  if (typeof r === 'string') { msg(r); return; }
+  UI.place = null; setPing(p.x + BLD[p.type].s / 2, p.y + BLD[p.type].s / 2);
+  msg('Stavia sa: ' + BLD[p.type].name);
+}
+
+// ---------- horná lišta ----------
+function drawTop() {
+  const r = S.pl[0].res;
+  $('res').innerHTML = ['f', 'w', 's', 'g'].map(k => `<span>${icon(RES[k].icon, 'ti')}${Math.floor(r[k])}</span>`).join('') +
+    `<span>${icon('ic_house', 'ti')}${pop(0)}/${cap(0)}</span>`;
+}
+
+// ---------- panel výberu ----------
+function panelState() {
+  if (UI.place) return { k: 'place' };
+  const us = selUnits();
+  UI.sel.units = us.map(u => u.id);
+  if (us.length) return { k: 'units', us };
+  const o = UI.sel.obj ? BYID.get(UI.sel.obj) : null;
+  if (!o) { UI.sel.obj = 0; return { k: 'none' }; }
+  if (o.task !== undefined) return { k: 'enemyUnit', o };
+  if (o.t) return { k: 'node', o };
+  return { k: 'bld', o };
+}
+function taskTxt(u) {
+  if (u.task === 'gather') { const t = BYID.get(u.tgt); return t && !t.t ? 'Obrába farmu' : 'Zbiera ' + RES[u.ck || 'f'].name; }
+  if (u.task === 'build') { const b = BYID.get(u.tgt); return b ? 'Stavia: ' + BLD[b.type].name : 'Stavia'; }
+  if (u.task === 'move') return 'Ide';
+  return 'Nečinný';
+}
+function barHtml(p, col) { return `<div class="pb"><i style="width:${CL(p, 0, 1) * 100}%;${col ? 'background:' + col : ''}"></i></div>`; }
+
+function drawPanel() {
+  const st = panelState();
+  let info = '', sig = st.k, acts = [];
+  if (st.k === 'none') {
+    const idle = S.units.filter(u => u.o === 0 && u.task === 'idle').length;
+    info = `<img class="por" src="assets/ic_tc.png"><div class="pt"><b>${PROFILE_NAME()}</b><small>Ťukni na osadníka a potom na strom, kameň, zlato alebo kríky. Dvojité ťuknutie = všetci na obrazovke.</small></div>`;
+    acts = [['idle', icon('ic_vil'), 'Nečinný', idle ? idle + '×' : '–'], ['all', icon('ic_vil'), 'Všetci', 'osadníci'], ['home', icon('ic_tc'), 'Centrum', 'ukáž']];
+    sig += idle > 0;
+  } else if (st.k === 'place') {
+    const d = BLD[UI.place.type], ok = canPlace(UI.place.type, UI.place.x, UI.place.y);
+    info = `<img class="por" src="assets/${bldIcon(UI.place.type)}.png"><div class="pt"><b>${d.name}</b><small>${costHtml(d.cost)} · ${ok ? 'Miesto je voľné' : '<span class=no>Tu sa nedá stavať</span>'}</small></div>`;
+    acts = [['ok', '✓', 'Postaviť', ''], ['cancel', '✕', 'Zrušiť', '']];
+  } else if (st.k === 'units') {
+    const us = st.us;
+    if (us.length === 1) {
+      const u = us[0], b = u.task === 'build' ? BYID.get(u.tgt) : null;
+      info = `<img class="por" src="assets/ic_vil.png"><div class="pt"><b>${VIL.name}</b><small>${taskTxt(u)}${u.carry ? ` · nesie ${u.carry}/${CARRY} ${RES[u.ck].name}` : ''}</small>${b ? barHtml(b.done) : u.carry ? barHtml(u.carry / CARRY, '#e9d9a6') : ''}</div>`;
+    } else {
+      const c = {}; for (const u of us) { const t = taskTxt(u); c[t] = (c[t] || 0) + 1; }
+      info = `<img class="por" src="assets/ic_vil.png"><div class="pt"><b>Osadníci ×${us.length}</b><small>${Object.keys(c).map(k => k + ' ' + c[k]).join(' · ')}</small></div>`;
+    }
+    acts = BUILD_MENU.map(t => ['b:' + t, icon(bldIcon(t)), BLD[t].name, BLD[t].lock ? BLD[t].lock : costHtml(BLD[t].cost), BLD[t].lock ? 'lock' : canPay(0, BLD[t].cost) ? '' : 'poor']);
+    acts.push(['stop', '✋', 'Zastaviť', ''], ['desel', '✕', 'Zrušiť výber', '']);
+    sig += acts.map(a => a[4]).join();
+  } else if (st.k === 'node') {
+    const n = st.o, k = NODE[n.t].k;
+    info = `<img class="por" src="assets/${NODE[n.t].imgs[n.v % 3]}.png"><div class="pt"><b>${nodeName(n)}</b><small>${RES[k].name} ${n.a}/${n.max}</small>${barHtml(n.a / n.max, '#c9a35a')}</div>`;
+  } else if (st.k === 'enemyUnit') {
+    info = `<img class="por" src="assets/ic_vil.png"><div class="pt"><b>${VIL.name}</b><small>${S.pl[st.o.o].name}</small></div>`;
+  } else {
+    const b = st.o, d = BLD[b.type], mine = b.o === 0;
+    let sub = mine ? d.desc : S.pl[b.o].name, extra = '';
+    if (b.done < 1) { sub = `Stavia sa ${Math.floor(b.done * 100)} %`; extra = barHtml(b.done); if (mine) acts = [['cancelb', '✕', 'Zrušiť stavbu', '']]; }
+    else if (b.type === 'tc') {
+      sub = `Obyvatelia ${pop(b.o)}/${cap(b.o)}` + (b.q ? ` · v rade ${b.q}` + (b.wait ? ' · <span class=no>málo miesta!</span>' : '') : '');
+      if (b.q) extra = barHtml(b.qt / VIL.time, '#7fd35a');
+      if (mine) acts = [['train', icon('ic_vil'), 'Osadník', costHtml(VIL.cost), canPay(0, VIL.cost) ? '' : 'poor']].concat(b.q ? [['untrain', '✕', 'Zrušiť', 'posledného']] : []);
+    } else if (b.type === 'farm') sub = (farmTaken(b) ? 'Obrába ju osadník' : 'Nikto ju neobrába') + ' · ' + d.desc;
+    info = `<img class="por" src="assets/${bldIcon(b.type)}.png"><div class="pt"><b>${d.name}</b><small>${sub}</small>${extra}</div>`;
+    sig += b.done >= 1 ? 'd' : 'u'; sig += acts.map(a => a[0] + a[4]).join();
+  }
+  $('pinfo').innerHTML = info;
+  sig += '|' + (UI.sel.obj || UI.sel.units.length);
+  if (sig !== UI.sig) {
+    UI.sig = sig;
+    $('pact').innerHTML = acts.map(a => `<button class="ab ${a[4] || ''}" data-a="${a[0]}">${a[1].startsWith('<') ? a[1] : `<span class="big">${a[1]}</span>`}<span class="n">${a[2]}</span><span class="c">${a[3]}</span></button>`).join('');
+  } else {
+    // len prepočítať ceny (farba, keď chýbajú suroviny)
+    $('pact').querySelectorAll('.ab').forEach((el, i) => { const a = acts[i]; if (a && a[3] && a[3].includes('<')) el.querySelector('.c').innerHTML = a[3]; });
+  }
+}
+
+$('pact').addEventListener('click', e => {
+  const btn = e.target.closest('.ab'); if (!btn) return;
+  const a = btn.dataset.a, us = selUnits(), o = UI.sel.obj ? BYID.get(UI.sel.obj) : null;
+  if (a.startsWith('b:')) startPlace(a.slice(2));
+  else if (a === 'ok') confirmPlace();
+  else if (a === 'cancel') UI.place = null;
+  else if (a === 'stop') us.forEach(setIdle);
+  else if (a === 'desel') selectObj(null);
+  else if (a === 'train') { const r = train(0, o); msg(r || 'Osadník sa pripravuje'); }
+  else if (a === 'untrain') untrain(0, o);
+  else if (a === 'cancelb') { if (o) { cancelBuilding(o); selectObj(null); msg('Stavba zrušená, suroviny vrátené'); } }
+  else if (a === 'idle') {
+    const id = S.units.filter(u => u.o === 0 && u.task === 'idle');
+    if (!id.length) { msg('Všetci pracujú'); return; }
+    const u = id[(UI.idleI = (UI.idleI || 0) + 1) % id.length]; selectUnits([u]); centerCam(u.x, u.y);
+  } else if (a === 'all') { const all = S.units.filter(u => u.o === 0); selectUnits(all); msg('Vybraní všetci osadníci: ' + all.length); }
+  else if (a === 'home') { const tc = S.blds.find(b => b.o === 0 && b.type === 'tc'); if (tc) { centerCam(tc.x + 1.5, tc.y + 1.5); selectObj(tc); } }
+  UI.sig = ''; drawPanel();
+});

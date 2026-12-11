@@ -1,214 +1,34 @@
 <!DOCTYPE html>
-<html lang="sk"><head><meta charset="utf-8">
+<html lang="sk">
+<head>
+<meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Imperium">
-<title>Imperium</title>
-<style>
-html,body{margin:0;height:100%;overflow:hidden;background:#24361a;font-family:-apple-system,sans-serif;color:#f3ead2;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-canvas{display:block;touch-action:none}
-#top{position:fixed;top:0;left:0;right:0;padding:calc(env(safe-area-inset-top) + 6px) 10px 6px;background:rgba(40,28,16,.85);display:flex;gap:14px;font-size:15px;font-weight:600;justify-content:center;flex-wrap:wrap}
-#bar{position:fixed;bottom:0;left:0;right:0;padding:6px 6px calc(env(safe-area-inset-bottom) + 6px);background:rgba(40,28,16,.9);display:flex;gap:6px;overflow-x:auto}
-#bar button{flex:0 0 auto;background:#6b4a2b;color:#f3ead2;border:1px solid #a7804f;border-radius:8px;padding:9px 10px;font-size:13px;font-weight:600}
-#bar button.on{background:#b8862f}
-#msg{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 42px);background:rgba(0,0,0,.65);padding:6px 14px;border-radius:12px;font-size:13px;opacity:0;transition:opacity .3s;pointer-events:none;white-space:nowrap}
-</style></head><body>
+<link rel="apple-touch-icon" href="assets/ic_tc.png">
+<title>Imperium: Zrod Ríše</title>
+<link rel="stylesheet" href="css/style.css?v=0.2">
+</head>
+<body>
 <canvas id="c"></canvas>
-<div id="top"></div><div id="msg"></div>
-<div id="bar">
-<button id="bVil">👤 Osadník 50🍖</button>
-<button id="bHouse">🏠 Dom 30🪵</button>
-<button id="bFarm">🌾 Farma 60🪵</button>
-<button id="bIdle">😴 Nečinný</button>
-<button id="bAll">👥 Všetci</button>
-<button id="bSave">💾</button>
-<button id="bNew">🔄 Nová</button>
-</div>
-<script>
-const T=32,W=40,H=40,COL=['#3a6fd8','#d84a3a'],ROOF=['#284f9e','#9e3226'],NAME={f:'jedlo',w:'drevo',s:'kameň',g:'zlato'};
-const COST={vil:{f:50},house:{w:30},farm:{w:60}},SIZE={tc:3,house:2,farm:2},BTIME={house:8,farm:10,tc:40};
-const cv=document.getElementById('c'),ctx=cv.getContext('2d');
-let dpr=1,VW=0,VH=0,S,occ,cam={x:0,y:0,z:1.2},sel=[],mode=null;
-const R=(a,b)=>a+Math.random()*(b-a),RI=(a,b)=>Math.floor(R(a,b+1)),D=(a,b,c,d)=>Math.hypot(a-c,b-d),CL=(v,a,b)=>Math.max(a,Math.min(b,v));
-const cx=b=>(b.x+b.s/2)*T,cy=b=>(b.y+b.s/2)*T;
-function resize(){dpr=devicePixelRatio||1;VW=innerWidth;VH=innerHeight;cv.width=VW*dpr;cv.height=VH*dpr;cv.style.width=VW+'px';cv.style.height=VH+'px'}
-addEventListener('resize',resize);resize();
 
-// ---------- svet ----------
-function rebuildOcc(){occ=new Array(W*H).fill(0);for(const n of S.nodes)occ[n.x+n.y*W]=1;for(const b of S.blds)for(let i=0;i<b.s;i++)for(let j=0;j<b.s;j++)occ[b.x+i+(b.y+j)*W]=2}
-function free(x,y,s,m=0){for(let i=-m;i<s+m;i++)for(let j=-m;j<s+m;j++){const X=x+i,Y=y+j;if(X<0||Y<0||X>=W||Y>=H||occ[X+Y*W])return false}return true}
-function addNode(k,x,y,a){if(x<0||y<0||x>=W||y>=H||occ[x+y*W])return;S.nodes.push({id:S.id++,k,x,y,a});occ[x+y*W]=1}
-function cluster(k,x,y,n,a,r){for(let i=0;i<n;i++)addNode(k,x+RI(-r,r),y+RI(-r,r),a)}
-function addBld(o,type,x,y,done){const s=SIZE[type],b={id:S.id++,o,type,x,y,s,done,q:0,qt:0};S.blds.push(b);for(let i=0;i<s;i++)for(let j=0;j<s;j++)occ[x+i+(y+j)*W]=2;return b}
-function addUnit(o,x,y){const u={id:S.id++,o,x,y,task:'idle',tgt:0,carry:0,ck:null,t:0,tx:0,ty:0};S.units.push(u);return u}
-const BASES=[[5,5],[W-8,H-8]];
-function newGame(){
-  S={id:1,nodes:[],blds:[],units:[],res:[{f:200,w:200,s:100,g:100},{f:200,w:200,s:100,g:100}],grass:[]};
-  for(let i=0;i<W*H;i++)S.grass.push(RI(0,3));
-  occ=new Array(W*H).fill(0);
-  BASES.forEach(([x,y],o)=>{addBld(o,'tc',x,y,1);for(let i=0;i<3;i++)addUnit(o,(x+1.5)*T+R(-30,30),(y+3.5)*T+R(0,10))});
-  BASES.forEach(([x,y],o)=>{const d=o?-1:1;
-    cluster('f',x+1+d*6,y+1,6,120,1);cluster('w',x+1,y+1+d*7,14,100,2);
-    cluster('s',x+1+d*7,y+1+d*6,5,200,1);cluster('g',x+1+d*9,y+1+d*2,5,200,1)});
-  const far=(x,y)=>BASES.every(([bx,by])=>D(x,y,bx+1,by+1)>8);
-  for(let i=0;i<40;i++){const x=RI(3,W-4),y=RI(3,H-4);if(far(x,y))cluster('w',x,y,RI(6,14),100,2)}
-  for(let i=0;i<6;i++){const x=RI(8,W-9),y=RI(8,H-9);if(far(x,y)){cluster('g',x,y,4,250,1);cluster('s',y,x,4,250,1)}}
-  sel=[];centerOn(0);
-}
-function centerOn(o){const tc=S.blds.find(b=>b.o==o&&b.type=='tc');if(tc){cam.x=cx(tc)-VW/2/cam.z;cam.y=cy(tc)-VH/2/cam.z}}
-function clampCam(){cam.x=CL(cam.x,-150,W*T-VW/cam.z+150);cam.y=CL(cam.y,-150,H*T-VH/cam.z+150)}
+<div id="top"><button id="bMenu" aria-label="Menu">☰</button><div id="res"></div></div>
+<div id="msg"></div>
+<div id="panel"><div id="pinfo"></div><div id="pact"></div></div>
+<div id="menu" hidden></div>
 
-// ---------- logika ----------
-const pop=o=>S.units.filter(u=>u.o==o).length;
-const cap=o=>Math.min(50,S.blds.reduce((a,b)=>a+(b.o==o&&b.done>=1&&b.type!='farm'?5:0),0));
-const byId=id=>S.nodes.find(n=>n.id==id)||S.blds.find(b=>b.id==id);
-function nearestNode(k,x,y,max=1e9){let best=null,bd=max;for(const n of S.nodes)if(n.k==k){const d=D(x,y,(n.x+.5)*T,(n.y+.5)*T);if(d<bd){bd=d;best=n}}return best}
-function dropOf(u){let best=null,bd=1e9;for(const b of S.blds)if(b.o==u.o&&b.type=='tc'&&b.done>=1){const d=D(u.x,u.y,cx(b),cy(b));if(d<bd){bd=d;best=b}}return best}
-function moveTo(u,x,y,dt,r){const d=D(u.x,u.y,x,y);if(d<=r)return true;const s=Math.min(d,55*dt);u.x+=(x-u.x)/d*s;u.y+=(y-u.y)/d*s;return false}
-function pay(o,c){const r=S.res[o];for(const k in c)if(r[k]<c[k])return false;for(const k in c)r[k]-=c[k];return true}
-function train(o){const tc=S.blds.find(b=>b.o==o&&b.type=='tc'&&b.done>=1);if(!tc)return'Nemáš centrum mesta';
-  if(pop(o)+tc.q>=cap(o))return'Málo miesta – postav dom';if(!pay(o,COST.vil))return'Málo jedla';tc.q++;return''}
+<div id="loading"><h1>Imperium<br><small>Zrod Ríše</small></h1><div class="lb"><div id="lbar"></div></div></div>
 
-function upUnit(u,dt){
-  if(u.task=='move'){if(moveTo(u,u.tx,u.ty,dt,3))u.task='idle';return}
-  if(u.task=='build'){const b=byId(u.tgt);
-    if(!b||b.done>=1){u.task='idle';if(b&&b.type=='farm'){u.task='gather';u.tgt=b.id}return}
-    if(moveTo(u,cx(b),cy(b),dt,b.s*T/2+4))b.done=Math.min(1,b.done+dt/BTIME[b.type]);return}
-  if(u.task=='gather'){
-    let t=byId(u.tgt);
-    if(!t){const n=nearestNode(u.ck||'f',u.x,u.y,T*10);if(n){u.tgt=n.id;t=n}else if(!u.carry){u.task='idle';return}}
-    const kind=t?(t.k||'f'):u.ck;
-    if(u.carry>=10||(!t&&u.carry)||(u.carry&&u.ck!=kind)){const d=dropOf(u);if(!d){u.task='idle';return}
-      if(moveTo(u,cx(d),cy(d),dt,d.s*T/2+4)){S.res[u.o][u.ck]+=u.carry;u.carry=0;if(!t)u.task='idle'}return}
-    const isF=!t.k,tx=isF?cx(t):(t.x+.5)*T,ty=isF?cy(t):(t.y+.5)*T;
-    if(moveTo(u,tx,ty,dt,isF?8:T*.7)){u.ck=kind;u.t+=dt;const rate=isF?1.1:{f:.7,w:.8,s:1,g:1}[kind];
-      while(u.t>=rate){u.t-=rate;u.carry++;if(!isF){t.a--;if(t.a<=0){S.nodes.splice(S.nodes.indexOf(t),1);occ[t.x+t.y*W]=0;break}}}}
-  }
-}
-function upBlds(dt){for(const b of S.blds)if(b.type=='tc'&&b.q>0){b.qt+=dt;if(b.qt>=8){b.qt=0;b.q--;addUnit(b.o,cx(b)+R(-20,20),(b.y+b.s)*T+12)}}}
-
-// ---------- bot ----------
-function bot(o){
-  const r=S.res[o],tc=S.blds.find(b=>b.o==o&&b.type=='tc');if(!tc)return;
-  const my=S.units.filter(u=>u.o==o),farms=S.blds.filter(b=>b.o==o&&b.type=='farm');
-  if(tc.q<1)train(o);
-  const busy=S.blds.some(b=>b.o==o&&b.done<1);
-  if(!busy&&cap(o)-pop(o)<=2&&cap(o)<50&&r.w>=30)botBuild(o,'house',my,tc);
-  else if(!busy&&!nearestNode('f',cx(tc),cy(tc),T*12)&&farms.length<my.length/3&&r.w>=60)botBuild(o,'farm',my,tc);
-  const want={f:4,w:4,g:2,s:1},cnt={f:0,w:0,g:0,s:0};
-  for(const u of my)if(u.task=='gather'&&u.ck)cnt[u.ck]++;
-  for(const u of my)if(u.task=='idle'){
-    let k='f',bs=1e9;for(const q in want){const sc=cnt[q]/want[q];if(sc<bs){bs=sc;k=q}}
-    let t=k=='f'?farms.find(b=>b.done>=1&&!S.units.some(x=>x.tgt==b.id)):null;
-    if(!t)t=nearestNode(k,cx(tc),cy(tc));if(t){u.task='gather';u.tgt=t.id;u.ck=k;cnt[k]++}}
-}
-function botBuild(o,type,my,tc){
-  for(let i=0;i<60;i++){const a=R(0,6.28),d=R(3,8),x=Math.round(tc.x+1+Math.cos(a)*d),y=Math.round(tc.y+1+Math.sin(a)*d);
-    if(free(x,y,2,1)){if(!pay(o,COST[type]))return;const b=addBld(o,type,x,y,0);const u=my.find(u=>u.task!='build');if(u){u.task='build';u.tgt=b.id}return}}
-}
-
-// ---------- ovládanie ----------
-const selU=()=>sel.map(id=>S.units.find(u=>u.id==id)).filter(Boolean);
-function tap(sx,sy){
-  const wx=cam.x+sx/cam.z,wy=cam.y+sy/cam.z,tx=Math.floor(wx/T),ty=Math.floor(wy/T);
-  if(mode){
-    if(!free(tx,ty,2)){msg('Tu sa nedá stavať');return}
-    if(!pay(0,COST[mode])){msg('Málo dreva');return}
-    const b=addBld(0,mode,tx,ty,0);let us=selU();
-    if(!us.length){let best=null,bd=1e9;for(const u of S.units)if(u.o==0){const d=D(u.x,u.y,wx,wy)+(u.task=='idle'?0:400);if(d<bd){bd=d;best=u}}if(best)us=[best]}
-    us.forEach(u=>{u.task='build';u.tgt=b.id});setMode(null);msg('Stavia sa…');return}
-  const u=S.units.find(u=>u.o==0&&D(u.x,u.y-4,wx,wy)<20);
-  if(u){sel=sel.length==1&&sel[0]==u.id?[]:[u.id];return}
-  const us=selU(),b=S.blds.find(b=>tx>=b.x&&tx<b.x+b.s&&ty>=b.y&&ty<b.y+b.s),n=S.nodes.find(n=>n.x==tx&&n.y==ty);
-  if(us.length){
-    if(b&&b.o==0&&b.done<1){us.forEach(u=>{u.task='build';u.tgt=b.id});msg('Idú stavať');return}
-    if(b&&b.o==0&&b.type=='farm'){us.forEach(u=>{u.task='gather';u.tgt=b.id});msg('Idú na farmu');return}
-    if(n){us.forEach(u=>{u.task='gather';u.tgt=n.id});msg('Zbierajú: '+NAME[n.k]);return}
-    us.forEach((u,i)=>{u.task='move';u.tx=wx+(i%3-1)*14;u.ty=wy+Math.floor(i/3)*14});return}
-  if(b)msg(b.o?'Nepriateľské mesto':{tc:'Centrum mesta',house:'Dom (+5 ľudí)',farm:'Farma'}[b.type]);
-  else if(n)msg(NAME[n.k]+': '+n.a);
-}
-let st=null,moved=false,pinch=null;
-cv.addEventListener('touchstart',e=>{e.preventDefault();const t=e.touches;
-  if(t.length==1){st={x:t[0].clientX,y:t[0].clientY,cx:cam.x,cy:cam.y};moved=false;pinch=null}
-  else if(t.length==2){moved=true;const a=t[0],b=t[1],mx=(a.clientX+b.clientX)/2,my=(a.clientY+b.clientY)/2;
-    pinch={d:D(a.clientX,a.clientY,b.clientX,b.clientY),z:cam.z,wx:cam.x+mx/cam.z,wy:cam.y+my/cam.z}}},{passive:false});
-cv.addEventListener('touchmove',e=>{e.preventDefault();const t=e.touches;
-  if(t.length==2&&pinch){const a=t[0],b=t[1],mx=(a.clientX+b.clientX)/2,my=(a.clientY+b.clientY)/2;
-    cam.z=CL(pinch.z*D(a.clientX,a.clientY,b.clientX,b.clientY)/pinch.d,.5,2.5);cam.x=pinch.wx-mx/cam.z;cam.y=pinch.wy-my/cam.z;clampCam()}
-  else if(t.length==1&&st&&!pinch){const dx=t[0].clientX-st.x,dy=t[0].clientY-st.y;if(Math.abs(dx)+Math.abs(dy)>10)moved=true;
-    if(moved){cam.x=st.cx-dx/cam.z;cam.y=st.cy-dy/cam.z;clampCam()}}},{passive:false});
-cv.addEventListener('touchend',e=>{e.preventDefault();if(!e.touches.length){if(!moved&&st)tap(st.x,st.y);st=null;pinch=null}},{passive:false});
-// myš (na PC)
-cv.addEventListener('mousedown',e=>{st={x:e.clientX,y:e.clientY,cx:cam.x,cy:cam.y};moved=false});
-addEventListener('mousemove',e=>{if(!st)return;const dx=e.clientX-st.x,dy=e.clientY-st.y;if(Math.abs(dx)+Math.abs(dy)>6)moved=true;if(moved){cam.x=st.cx-dx/cam.z;cam.y=st.cy-dy/cam.z;clampCam()}});
-addEventListener('mouseup',()=>{if(st&&!moved)tap(st.x,st.y);st=null});
-cv.addEventListener('wheel',e=>{e.preventDefault();const wx=cam.x+e.clientX/cam.z,wy=cam.y+e.clientY/cam.z;cam.z=CL(cam.z*(e.deltaY<0?1.1:.9),.5,2.5);cam.x=wx-e.clientX/cam.z;cam.y=wy-e.clientY/cam.z;clampCam()},{passive:false});
-
-const $=id=>document.getElementById(id);
-let msgT;function msg(t){const m=$('msg');m.textContent=t;m.style.opacity=1;clearTimeout(msgT);msgT=setTimeout(()=>m.style.opacity=0,1800)}
-function setMode(m){mode=m;$('bHouse').classList.toggle('on',m=='house');$('bFarm').classList.toggle('on',m=='farm')}
-$('bVil').onclick=()=>msg(train(0)||'Osadník sa pripravuje (8 s)');
-$('bHouse').onclick=()=>{setMode(mode=='house'?null:'house');if(mode)msg('Ťukni na miesto pre dom')};
-$('bFarm').onclick=()=>{setMode(mode=='farm'?null:'farm');if(mode)msg('Ťukni na miesto pre farmu')};
-let idleI=0;$('bIdle').onclick=()=>{const id=S.units.filter(u=>u.o==0&&u.task=='idle');if(!id.length){msg('Všetci pracujú');return}
-  const u=id[idleI++%id.length];sel=[u.id];cam.x=u.x-VW/2/cam.z;cam.y=u.y-VH/2/cam.z;clampCam()};
-$('bAll').onclick=()=>{sel=S.units.filter(u=>u.o==0).map(u=>u.id);msg('Vybraní všetci osadníci')};
-$('bSave').onclick=()=>{save();msg('Hra uložená')};
-$('bNew').onclick=()=>{if(confirm('Začať novú hru? Doterajšia sa stratí.')){newGame();save()}};
-
-// ---------- uloženie ----------
-function save(){try{localStorage.setItem('imperium1',JSON.stringify(S))}catch(e){}}
-function load(){try{const j=localStorage.getItem('imperium1');if(j){S=JSON.parse(j);rebuildOcc();centerOn(0);return true}}catch(e){}return false}
-document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});
-
-// ---------- kreslenie ----------
-const GR=['#5f8f3a','#66963f','#5a8836','#6a9a44'];
-function circ(x,y,r,c){ctx.fillStyle=c;ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill()}
-function drawNode(n){const x=n.x*T+16,y=n.y*T+16;
-  if(n.k=='w'){ctx.fillStyle='#5b3a1e';ctx.fillRect(x-2,y+2,4,10);circ(x,y-2,11,'#2f5e23');circ(x-3,y-5,5,'#3f7a2e')}
-  else if(n.k=='s'){circ(x+3,y+3,8,'#77776f');circ(x-2,y,9,'#8f8f88');circ(x-4,y-3,4,'#b0b0a8')}
-  else if(n.k=='g'){circ(x,y+1,10,'#6f665a');[[-4,-2],[3,-4],[1,4],[-2,3]].forEach(([a,b])=>circ(x+a,y+b,2.5,'#f2c53d'))}
-  else{circ(x,y,10,'#3d7a2a');[[-4,-3],[4,-2],[0,4],[-3,4],[5,3]].forEach(([a,b])=>circ(x+a,y+b,2.2,'#c8283a'))}}
-function drawBld(b){const x=b.x*T,y=b.y*T,w=b.s*T;ctx.globalAlpha=b.done<1?.55:1;
-  if(b.type=='farm'){ctx.fillStyle='#8a6532';ctx.fillRect(x+2,y+2,w-4,w-4);ctx.fillStyle='#d8b85a';for(let i=8;i<w-4;i+=7)ctx.fillRect(x+5,y+i,w-10,3);
-    ctx.strokeStyle=COL[b.o];ctx.lineWidth=2;ctx.strokeRect(x+2,y+2,w-4,w-4)}
-  else{const top=y+(b.type=='tc'?26:20);ctx.fillStyle='#c9a46c';ctx.fillRect(x+5,top,w-10,y+w-4-top);
-    ctx.fillStyle=ROOF[b.o];ctx.beginPath();ctx.moveTo(x+1,top+2);ctx.lineTo(x+w/2,y+(b.type=='tc'?2:4));ctx.lineTo(x+w-1,top+2);ctx.fill();
-    ctx.fillStyle='#4a2f17';ctx.fillRect(x+w/2-5,y+w-16,10,12);
-    if(b.type=='tc'){ctx.fillStyle='#4a2f17';ctx.fillRect(x+w/2-1,y-14,2,16);ctx.fillStyle=COL[b.o];ctx.fillRect(x+w/2+1,y-14,12,8)}}
-  ctx.globalAlpha=1;
-  if(b.done<1){ctx.fillStyle='#000';ctx.fillRect(x+4,y+w-6,w-8,5);ctx.fillStyle='#f2c53d';ctx.fillRect(x+4,y+w-6,(w-8)*b.done,5)}
-  if(b.q){ctx.fillStyle='#fff';ctx.font='bold 11px sans-serif';ctx.fillText('👤'+b.q+' '+Math.ceil(8-b.qt)+'s',x+4,y+w+10)}}
-const CK={f:'#c8283a',w:'#7a4a22',s:'#aaa',g:'#f2c53d'};
-function drawUnit(u){const s=sel.includes(u.id);
-  ctx.fillStyle='rgba(0,0,0,.25)';ctx.beginPath();ctx.ellipse(u.x,u.y+7,7,3,0,0,7);ctx.fill();
-  if(s){ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.beginPath();ctx.arc(u.x,u.y,11,0,7);ctx.stroke()}
-  circ(u.x,u.y+1,6,COL[u.o]);circ(u.x,u.y-7,4,'#f1c9a0');
-  if(u.carry){ctx.fillStyle=CK[u.ck];ctx.fillRect(u.x+4,u.y-3,6,6)}}
-function draw(){
-  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle='#24361a';ctx.fillRect(0,0,VW,VH);
-  ctx.setTransform(dpr*cam.z,0,0,dpr*cam.z,-cam.x*cam.z*dpr,-cam.y*cam.z*dpr);
-  const x0=Math.max(0,Math.floor(cam.x/T)),y0=Math.max(0,Math.floor(cam.y/T)),x1=Math.min(W,Math.ceil((cam.x+VW/cam.z)/T)),y1=Math.min(H,Math.ceil((cam.y+VH/cam.z)/T));
-  for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){ctx.fillStyle=GR[S.grass[x+y*W]];ctx.fillRect(x*T,y*T,T+.5,T+.5)}
-  const vis=(x,y)=>x>=x0-3&&x<=x1+1&&y>=y0-3&&y<=y1+1;
-  for(const b of S.blds)if(b.type=='farm'&&vis(b.x,b.y))drawBld(b);
-  for(const n of S.nodes)if(vis(n.x,n.y))drawNode(n);
-  for(const b of S.blds)if(b.type!='farm'&&vis(b.x,b.y))drawBld(b);
-  for(const u of [...S.units].sort((a,b)=>a.y-b.y))if(vis(u.x/T,u.y/T))drawUnit(u);
-}
-function ui(){const r=S.res[0];$('top').textContent=`🍖 ${r.f}  🪵 ${r.w}  🪨 ${r.s}  🪙 ${r.g}  👥 ${pop(0)}/${cap(0)}`}
-
-// ---------- hlavná slučka ----------
-let last=performance.now(),botT=0,saveT=0,uiT=0;
-function loop(now){const dt=Math.min(.1,(now-last)/1000);last=now;
-  for(const u of S.units)upUnit(u,dt);upBlds(dt);
-  if((botT+=dt)>1.5){botT=0;bot(1)}
-  if((saveT+=dt)>15){saveT=0;save()}
-  if((uiT+=dt)>.25){uiT=0;ui()}
-  draw();requestAnimationFrame(loop)}
-if(!load())newGame();
-msg('Ťukni na osadníka, potom na strom, kameň, zlato alebo kríky');
-requestAnimationFrame(loop);
-</script></body></html>
+<script src="js/data.js?v=0.2"></script>
+<script src="js/assets.js?v=0.2"></script>
+<script src="js/map.js?v=0.2"></script>
+<script src="js/units.js?v=0.2"></script>
+<script src="js/bot.js?v=0.2"></script>
+<script src="js/render.js?v=0.2"></script>
+<script src="js/input.js?v=0.2"></script>
+<script src="js/ui.js?v=0.2"></script>
+<script src="js/main.js?v=0.2"></script>
+</body>
+</html>
