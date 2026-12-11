@@ -27,6 +27,7 @@ function dropOf(u) {
 // ---------- pohyb po ceste ----------
 function follow(u, dt) {
   const sp = VIL.speed * dt;
+  if (u.path && u.path.length) u.wp = ((u.wp || 0) + sp) % 1000;   // prejdená dráha – rytmus krokov
   while (u.path && u.path.length) {
     const [px, py] = u.path[0], d = D(u.x, u.y, px, py);
     const sx = isoX(px - u.x, py - u.y); if (Math.abs(sx) > .01) u.dir = sx > 0 ? 1 : -1;

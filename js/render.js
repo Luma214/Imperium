@@ -78,19 +78,44 @@ function drawFarm(b) {   // farma je plochá – kreslí sa pod všetko
 }
 
 const VH_PX = 40;    // výška osadníka v bodoch
+const VIL_FOOT = { stand: .57, walk: .46, carry: .48, chop: .5 };  // stred chodidiel v obrázku (0–1 zľava)
+const VIL_HIP = .63;   // kde začínajú nohy (podiel výšky obrázka)
+const STEP_LEN = .5;   // dĺžka kroku v dlaždiciach
 function drawUnit(u, selected) {
   const sx = isoX(u.x, u.y), sy = isoY(u.x, u.y) + 2;
-  let pose = 'stand', rot = 0, bob = 0;
+  let pose = 'stand', rot = 0, bob = 0, legs = 1, walking = false;
   const t = NOW + u.anim;
-  if (u.moving) { pose = u.carry ? 'carry' : (Math.floor(t * 5.5) % 2 ? 'walk' : 'stand'); bob = Math.abs(Math.sin(t * 11)) * 1.5; }
+  if (u.moving) {
+    walking = true; pose = u.carry ? 'carry' : 'walk';
+    const s = Math.sin((u.wp || 0) / STEP_LEN * Math.PI), a = Math.abs(s);
+    legs = .6 + .4 * a;           // nohy od seba ↔ pri sebe
+    bob = (1 - a) * 1.7;           // keď nohy prechádzajú popod telo, telo je najvyššie
+    rot = .045 + s * .03;          // náklon dopredu + jemné kývanie do strán
+  }
   else if (u.working) { pose = 'chop'; rot = Math.sin(t * 7) * .13; bob = Math.max(0, Math.sin(t * 7)) * 1; }
   else if (u.carry) pose = 'carry';
   const base = IMG['vil_' + pose]; if (!base) return;
   const im = vilSpr(pose, u.o, Math.round(base.width * VH_PX / base.height));
-  ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.beginPath(); ctx.ellipse(sx, sy, 8, 3.5, 0, 0, 7); ctx.fill();
+  const shw = walking ? 7 + 1.5 * legs : 8;
+  ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.beginPath(); ctx.ellipse(sx, sy, shw, 3.5, 0, 0, 7); ctx.fill();
   if (selected) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.ellipse(sx, sy, 11, 5, 0, 0, 7); ctx.stroke(); }
-  ctx.save(); ctx.translate(sx, sy - bob); ctx.scale(u.dir < 0 ? -1 : 1, 1); ctx.rotate(rot);
-  ctx.drawImage(im, -im.dw / 2, -im.dh, im.dw, im.dh); ctx.restore();
+  const fx = VIL_FOOT[pose] * im.dw;
+  ctx.save(); ctx.translate(sx, sy); ctx.scale(u.dir < 0 ? -1 : 1, 1);
+  if (walking) {
+    const hy = im.dh * (1 - VIL_HIP), srcH = Math.round(im.height * VIL_HIP);   // hy = výška nôh
+    // nohy: od bedier po zem, zúžené okolo chodidiel (krok)
+    ctx.save(); ctx.scale(legs, 1);
+    ctx.drawImage(im, 0, srcH, im.width, im.height - srcH, -fx, -hy - bob, im.dw, hy + bob);
+    ctx.restore();
+    // trup: nad bedrami, zdvihnutý a naklonený
+    const th = (srcH + 1) / im.height * im.dh;
+    ctx.translate(0, -hy - bob); ctx.rotate(rot);
+    ctx.drawImage(im, 0, 0, im.width, srcH + 1, -fx, -im.dh * VIL_HIP, im.dw, th);
+  } else {
+    ctx.translate(0, -bob); ctx.rotate(rot);
+    ctx.drawImage(im, -fx, -im.dh, im.dw, im.dh);
+  }
+  ctx.restore();
   HIT.push({ o: u, x0: sx - 13, y0: sy - VH_PX - 4, x1: sx + 13, y1: sy + 5, unit: 1 });
   if (selected && u.carry) bar(sx, sy - VH_PX - 9, 22, u.carry / CARRY, '#e9d9a6');
 }
