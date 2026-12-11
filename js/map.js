@@ -140,7 +140,7 @@ function newWorld(opts) {
 }
 
 // ---------- hľadanie cesty (A*, 8 smerov, bez rezania rohov) ----------
-function findPath(sx, sy, isGoal, hx, hy, maxIter = 5000) {
+function findPath(sx, sy, isGoal, hx, hy, maxIter = Math.max(5000, S.mw * S.mh)) {
   const mw = S.mw, N = S.mw * S.mh, start = sx + sy * mw;
   if (isGoal(sx, sy)) return [];
   const g = new Float32Array(N).fill(1e9), from = new Int32Array(N).fill(-1), closed = new Uint8Array(N);

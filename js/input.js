@@ -1,5 +1,5 @@
 // ===== Ovládanie: dotyk (posun, priblíženie, ťuknutie) a myš =====
-const ZMIN = .45, ZMAX = 2.2;
+const ZMIN = .35, ZMAX = 2.2;
 let tst = null, tmoved = false, pinch = null;
 
 function hitTest(sx, sy) {

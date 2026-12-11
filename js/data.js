@@ -1,5 +1,5 @@
 // ===== Imperium: Zrod Ríše – dáta hry (ceny, budovy, suroviny, tituly) =====
-const VERZIA = '0.2';
+const VERZIA = '0.2.1';
 
 // Izometrická dlaždica 2:1
 const TW = 64, TH = 32;

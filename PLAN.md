@@ -23,6 +23,7 @@ oak1-3, pine1-3, stone1-3, gold1-3, berry1-3, grass1-4 (izometrické dlaždice),
 
 ## Postup
 1. ✅ **v0.2 Nový základ** (hotové 11. 12. 2026) – izometrická mapa so spritmi z assets (tráva, stromy, kamene, zlato, kríky, budovy, osadník prefarbený na farbu hráča, animácia kódom), hlavné menu (Pokračovať, Dobyvateľ, Vek bez konca, Panovník, Kronika činov, Nastavenia), profil Panovník (meno, titul, XP lišta), Kronika činov (achievementy z toho, čo hra vie), panel výberu ako v AoE (osadník → ikonky stavieb s názvom a cenou; centrum → tréning s lištou), info o vybranom objekte (napr. „Dub – drevo 87/100“), lišta postupu zbierania a stavby, osadníci obchádzajú prekážky.
+1b. ✅ **v0.2.1 Vylepšenie základu** (hotové 11. 12. 2026) – tlačidlá +, − a ⌂ (návrat k centru) vpravo s plynulou animáciou, oddialenie až 0,35×, plynulá chôdza osadníkov kódom (krok nôh podľa prejdenej dráhy, dvíhanie a náklon tela, ukotvenie na chodidlá), dojazd mapy po pustení prsta, panel siaha pod okraj (žiadny zelený pás v Safari), mapa Obrovská 96×96 (výkon overený – rovnaký ako 48×48). XP a tituly sa doladia neskôr.
 2. **v0.3 Vojna** – kasárne, pešiak, lukostrelec, jazdec, boj, HP jednotiek a budov, bot útočí, výhra/prehra, XP za výhru. (Gemini: vojaci)
 3. **v0.4 Éry** – doba kamenná → bronzová → stredovek → renesancia, postup cez centrum, vylepšenia a nové jednotky, budovy menia vzhľad. (Gemini: budovy pre éry)
 4. **v0.5 Obrana a obchod** – veže (drevená, kamenná), hradby a brána, trh (výmena surovín), kováč (vylepšenia). (Gemini: hradby, kováč)

@@ -34,7 +34,7 @@ function renderMenu(scr) {
         <button class="mb" data-m="set">⚙️ Nastavenia</button>
       </div><div class="ver">verzia ${VERZIA}</div>`;
   } else if (scr === 'dob') {
-    const sz = [[40, 'Malá'], [48, 'Stredná'], [64, 'Veľká']];
+    const sz = [[40, 'Malá'], [48, 'Stredná'], [64, 'Veľká'], [96, 'Obrovská']];
     h = `<h3>⚔️ Dobyvateľ</h3><div class="card">
       <p>Postav ríšu skôr než súper. Boj, výhra a prehra prídu vo verzii 0.3 – zatiaľ si zmeráš sily v hospodárení.</p>
       <label>Veľkosť mapy</label><div class="seg">${sz.map(([v, n]) => `<button data-sz="${v}" class="${menuOpts.size === v ? 'on' : ''}">${n}</button>`).join('')}</div>
