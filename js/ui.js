@@ -53,14 +53,21 @@ function startPlace(type) {
   if (d.lock) { msg(d.name + ' príde vo verzii ' + d.lock); return; }
   const m = missing(0, d.cost); if (m) { msg(m); return; }
   UI.place = { type, x: 0, y: 0 }; updatePlace();
-  // presuň pohľad na najbližšie voľné miesto
-  const p = UI.place;
-  if (!canPlace(type, p.x, p.y)) {
-    found: for (let r = 1; r < 14; r++) for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) {
-      if (Math.max(Math.abs(i), Math.abs(j)) !== r || !canPlace(type, p.x + i, p.y + j)) continue;
-      const pv = placeView(), [sx, sy] = toScreen(p.x + i + d.s / 2, p.y + j + d.s / 2);
-      cam.x += (sx - pv.x) / cam.z; cam.y += (sy - pv.y) / cam.z; clampCam(); updatePlace(); break found;
+  // ponúkni voľné miesto pri vybranom osadníkovi (s voľným okrajom), inak pri strede obrazovky
+  const us = selUnits(), p = UI.place;
+  const ox = us.length ? Math.round(us[0].x - d.s / 2) : p.x, oy = us.length ? Math.round(us[0].y - d.s / 2) : p.y;
+  let spot = null;
+  for (const strict of [true, false]) {
+    for (let r = 0; r < 16 && !spot; r++) for (let i = -r; i <= r && !spot; i++) for (let j = -r; j <= r && !spot; j++) {
+      if (Math.max(Math.abs(i), Math.abs(j)) !== r) continue;
+      const x = ox + i, y = oy + j;
+      if (canPlace(type, x, y) && (!strict || canPlaceRing(x, y, d.s))) spot = [x, y];
     }
+    if (spot) break;
+  }
+  if (spot) {
+    const pv = placeView(), [sx, sy] = toScreen(spot[0] + d.s / 2, spot[1] + d.s / 2);
+    cam.x += (sx - pv.x) / cam.z; cam.y += (sy - pv.y) / cam.z; clampCam(); updatePlace();
   }
   msg('Posuň mapu a potvrď ✓');
 }
