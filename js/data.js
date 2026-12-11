@@ -1,0 +1,74 @@
+// ===== Imperium: Zrod Ríše – dáta hry (ceny, budovy, suroviny, tituly) =====
+const VERZIA = '0.2';
+
+// Izometrická dlaždica 2:1
+const TW = 64, TH = 32;
+
+// Farby hráčov (0 = ty)
+const PCOL = ['#2f6fe0', '#d83a2e', '#e0b02f', '#3aa04a', '#8e44c8', '#e07a2f'];
+const PNAME = ['Ty', 'Severné kráľovstvo', 'Zlatá ríša', 'Zelená marka', 'Purpurové vojvodstvo', 'Oranžová únia'];
+
+// Suroviny
+const RES = {
+  f: { name: 'jedlo', icon: 'ic_food' },
+  w: { name: 'drevo', icon: 'ic_wood' },
+  s: { name: 'kameň', icon: 'ic_stone' },
+  g: { name: 'zlato', icon: 'ic_gold' }
+};
+
+// Prírodné zdroje na mape
+const NODE = {
+  oak:   { k: 'w', name: 'Dub',              a: 100, imgs: ['oak1', 'oak2', 'oak3'],       w: 1.25 },
+  pine:  { k: 'w', name: 'Borovica',         a: 100, imgs: ['pine1', 'pine2', 'pine3'],    w: 1.05 },
+  berry: { k: 'f', name: 'Kríky s bobuľami', a: 125, imgs: ['berry1', 'berry2', 'berry3'], w: 0.95 },
+  stone: { k: 's', name: 'Kameňolom',        a: 250, imgs: ['stone1', 'stone2', 'stone3'], w: 1.05 },
+  gold:  { k: 'g', name: 'Zlatá žila',       a: 250, imgs: ['gold1', 'gold2', 'gold3'],    w: 1.05 }
+};
+// Rýchlosť zberu (sekundy na 1 kus) a nosnosť
+const GATHER = { w: 0.8, f: 0.7, s: 1.0, g: 1.0, farm: 1.1 };
+const CARRY = 10;
+
+// Budovy. s = veľkosť v dlaždiciach, w = šírka obrázka voči základni
+const BLD = {
+  tc:       { name: 'Centrum mesta', s: 3, cost: { w: 275, s: 100 }, time: 60, imgs: ['towncenter'], icon: 'ic_tc', pop: 10, drop: true, w: 1.12,
+              desc: 'Trénuje osadníkov a prijíma suroviny. +10 obyvateľov.' },
+  house:    { name: 'Dom', s: 2, cost: { w: 30 }, time: 10, imgs: ['house1', 'house2'], icon: 'ic_house', pop: 5, w: 1.1,
+              desc: '+5 obyvateľov.' },
+  farm:     { name: 'Farma', s: 2, cost: { w: 60 }, time: 12, imgs: ['farm'], icon: 'ic_farm', walk: true, w: 1.05,
+              desc: 'Nekonečný zdroj jedla pre 1 osadníka.' },
+  barracks: { name: 'Kasárne', s: 3, lock: 'v0.3', imgs: ['barracks'], w: 1.1 },
+  market:   { name: 'Trh', s: 3, lock: 'v0.5', imgs: ['market'], w: 1.1 },
+  tower_wood:  { name: 'Drevená veža', s: 1, lock: 'v0.5', imgs: ['tower_wood'], w: 1.3 },
+  tower_stone: { name: 'Kamenná veža', s: 2, lock: 'v0.5', imgs: ['tower_stone'], w: 0.8 }
+};
+const BUILD_MENU = ['house', 'farm', 'tc', 'barracks', 'market', 'tower_wood', 'tower_stone'];
+
+// Osadník
+const VIL = { cost: { f: 50 }, time: 8, speed: 1.6, name: 'Osadník', icon: 'ic_vil' };
+const POP_MAX = 100;
+
+// Šľachtické tituly (každý I–III)
+const TITLES = ['Sedliak', 'Panoš', 'Rytier', 'Barón', 'Gróf', 'Vojvoda', 'Kráľ', 'Cisár'];
+const LEVELS = TITLES.length * 3;            // 24 úrovní
+const xpNeed = l => 100 + 60 * l;            // XP potrebné z úrovne l na l+1
+const titleOf = l => TITLES[Math.min(TITLES.length - 1, Math.floor(l / 3))] + ' ' + ['I', 'II', 'III'][l % 3];
+
+// XP za činy
+const XP = { res: 0.1, build: 10, vil: 5, win: 200 };
+
+// Zoznam všetkých obrázkov v assets/
+const ASSETS = [
+  'oak1', 'oak2', 'oak3', 'pine1', 'pine2', 'pine3', 'stone1', 'stone2', 'stone3',
+  'gold1', 'gold2', 'gold3', 'berry1', 'berry2', 'berry3', 'grass1', 'grass2', 'grass3', 'grass4',
+  'towncenter', 'house1', 'house2', 'farm', 'barracks', 'market', 'tower_wood', 'tower_stone',
+  'vil_stand', 'vil_walk', 'vil_chop', 'vil_carry',
+  'ic_food', 'ic_wood', 'ic_stone', 'ic_gold', 'ic_house', 'ic_farm', 'ic_tc', 'ic_vil'
+];
+
+// pomocné funkcie
+const R = (a, b) => a + Math.random() * (b - a);
+const RI = (a, b) => Math.floor(R(a, b + 1));
+const D = (a, b, c, d) => Math.hypot(a - c, b - d);
+const CL = (v, a, b) => Math.max(a, Math.min(b, v));
+const PICK = a => a[Math.floor(Math.random() * a.length)];
+const costTxt = c => Object.keys(c).map(k => c[k] + ' ' + RES[k].name).join(', ');

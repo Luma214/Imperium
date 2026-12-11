@@ -1,0 +1,189 @@
+// ===== Svet: mapa, izometria, generovanie, hľadanie cesty =====
+let S = null;          // stav hry (ukladá sa)
+let G = [];            // mriežka: null | zdroj | budova (neukladá sa, dopočíta sa)
+let BYID = new Map();  // id -> objekt
+
+// Izometria: bod v dlaždicových súradniciach -> obrazovka (pred kamerou)
+const isoX = (x, y) => (x - y) * TW / 2;
+const isoY = (x, y) => (x + y) * TH / 2;
+const unIso = (sx, sy) => ({ x: sy / TH + sx / TW, y: sy / TH - sx / TW });
+
+const inMap = (x, y) => x >= 0 && y >= 0 && x < S.mw && y < S.mh;
+const gAt = (x, y) => inMap(x, y) ? G[x + y * S.mw] : undefined;
+const walk = (x, y) => { if (!inMap(x, y)) return false; const o = G[x + y * S.mw]; return !o || !!o.walk; };
+
+function rebuildGrid() {
+  G = new Array(S.mw * S.mh).fill(null);
+  BYID = new Map();
+  for (const n of S.nodes) { G[n.x + n.y * S.mw] = n; BYID.set(n.id, n); }
+  for (const b of S.blds) { stampBld(b); BYID.set(b.id, b); }
+  for (const u of S.units) BYID.set(u.id, u);
+}
+function stampBld(b, clear) {
+  const s = BLD[b.type].s;
+  for (let i = 0; i < s; i++) for (let j = 0; j < s; j++) G[b.x + i + (b.y + j) * S.mw] = clear ? null : b;
+}
+
+// ---------- pridávanie objektov ----------
+function addNode(t, x, y) {
+  if (!inMap(x, y) || G[x + y * S.mw]) return null;
+  const d = NODE[t], n = { id: S.id++, t, v: RI(0, d.imgs.length - 1), x, y, a: d.a, max: d.a };
+  S.nodes.push(n); G[x + y * S.mw] = n; BYID.set(n.id, n);
+  return n;
+}
+function removeNode(n) {
+  const i = S.nodes.indexOf(n); if (i >= 0) S.nodes.splice(i, 1);
+  if (G[n.x + n.y * S.mw] === n) G[n.x + n.y * S.mw] = null;
+  BYID.delete(n.id);
+}
+function canPlace(type, x, y) {
+  const s = BLD[type].s;
+  for (let i = 0; i < s; i++) for (let j = 0; j < s; j++) {
+    const X = x + i, Y = y + j;
+    if (X < 1 || Y < 1 || X >= S.mw - 1 || Y >= S.mh - 1 || G[X + Y * S.mw]) return false;
+  }
+  return true;
+}
+function addBld(o, type, x, y, done) {
+  const d = BLD[type];
+  const b = { id: S.id++, o, type, x, y, v: RI(0, d.imgs.length - 1), done: done ? 1 : 0, q: 0, qt: 0 };
+  S.blds.push(b); stampBld(b); BYID.set(b.id, b);
+  // osadníkov stojacich na mieste stavby vytlačíme von
+  if (!d.walk) for (const u of S.units) {
+    const tx = Math.floor(u.x), ty = Math.floor(u.y);
+    if (tx >= x && tx < x + d.s && ty >= y && ty < y + d.s) { const f = nearFree(tx, ty); if (f) { u.x = f[0] + .5; u.y = f[1] + .5; u.path = null; } }
+  }
+  return b;
+}
+function removeBld(b) {
+  const i = S.blds.indexOf(b); if (i >= 0) S.blds.splice(i, 1);
+  stampBld(b, true); BYID.delete(b.id);
+}
+function addUnit(o, x, y) {
+  const u = { id: S.id++, o, x, y, task: 'idle', tgt: 0, carry: 0, ck: null, t: 0, tx: 0, ty: 0, path: null, dir: 1, anim: R(0, 5) };
+  S.units.push(u); BYID.set(u.id, u);
+  return u;
+}
+
+// najbližšie voľné políčko (špirála)
+function nearFree(x, y, maxR = 12) {
+  if (walk(x, y) && !(G[x + y * S.mw] && G[x + y * S.mw].walk)) return [x, y];
+  for (let r = 1; r <= maxR; r++)
+    for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) {
+      if (Math.max(Math.abs(i), Math.abs(j)) !== r) continue;
+      if (walk(x + i, y + j) && !G[x + i + (y + j) * S.mw]) return [x + i, y + j];
+    }
+  return null;
+}
+
+// ---------- generovanie mapy ----------
+function cluster(t, x, y, n, r) {
+  let made = 0;
+  for (let k = 0; k < n * 4 && made < n; k++) if (addNode(t, x + RI(-r, r), y + RI(-r, r))) made++;
+}
+function forest(x, y, n, r) {
+  const t = Math.random() < .5 ? 'oak' : 'pine';
+  let made = 0;
+  for (let k = 0; k < n * 4 && made < n; k++)
+    if (addNode(Math.random() < .8 ? t : (t === 'oak' ? 'pine' : 'oak'), x + RI(-r, r), y + RI(-r, r))) made++;
+}
+
+function newWorld(opts) {
+  const mw = opts.size || 48, mh = mw, players = opts.players || 2;
+  S = {
+    v: 2, id: 1, mw, mh, mode: opts.mode || 'dobyvatel', time: 0,
+    nodes: [], blds: [], units: [], ground: [],
+    pl: [], stats: { gathered: { f: 0, w: 0, s: 0, g: 0 }, built: 0, trained: 0 }
+  };
+  G = new Array(mw * mh).fill(null); BYID = new Map();
+
+  // tráva: väčšinou zelená, ostrovčeky suchej trávy (grass2)
+  const dry = []; for (let i = 0; i < 7; i++) dry.push([R(0, mw), R(0, mh), R(3, 7)]);
+  for (let y = 0; y < mh; y++) for (let x = 0; x < mw; x++) {
+    let v = Math.random() < .55 ? 0 : (Math.random() < .5 ? 2 : 3);
+    for (const [dx, dy, r] of dry) if (D(x, y, dx, dy) < r * R(.7, 1.1)) v = 1;
+    S.ground.push(v);
+  }
+
+  // základne v rohoch
+  const m = 7, corners = [[m, m], [mw - m - 3, mh - m - 3], [mw - m - 3, m], [m, mh - m - 3]];
+  const bases = corners.slice(0, players);
+  bases.forEach(([x, y], o) => {
+    S.pl.push({ col: PCOL[o], name: PNAME[o], bot: o > 0, res: { f: 200, w: 200, s: 100, g: 100 } });
+    addBld(o, 'tc', x, y, true);
+    for (let i = 0; i < 3; i++) addUnit(o, x + 1 + i * .7, y + 3.6);
+  });
+  // zdroje pri každej základni (smerom do stredu mapy)
+  bases.forEach(([x, y]) => {
+    const dx = x < mw / 2 ? 1 : -1, dy = y < mh / 2 ? 1 : -1, cx = x + 1, cy = y + 1;
+    cluster('berry', cx + dx * 6, cy - dy * 1, 6, 1);
+    forest(cx - dx * 1, cy + dy * 7, 16, 2);
+    forest(cx + dx * 8, cy + dy * 3, 10, 2);
+    cluster('stone', cx + dx * 7, cy + dy * 7, 5, 1);
+    cluster('gold', cx + dx * 2, cy + dy * 9, 5, 1);
+  });
+  const far = (x, y) => bases.every(([bx, by]) => D(x, y, bx + 1, by + 1) > 9);
+  // husté lesy po okrajoch
+  for (let y = 0; y < mh; y++) for (let x = 0; x < mw; x++) {
+    const e = Math.min(x, y, mw - 1 - x, mh - 1 - y);
+    if (e < 2 && Math.random() < (e === 0 ? .85 : .45) && far(x, y)) addNode(Math.random() < .5 ? 'oak' : 'pine', x, y);
+  }
+  for (let i = 0; i < mw * .8; i++) { const x = RI(3, mw - 4), y = RI(3, mh - 4); if (far(x, y)) forest(x, y, RI(5, 14), 2); }
+  for (let i = 0; i < mw / 8; i++) {
+    let x = RI(6, mw - 7), y = RI(6, mh - 7);
+    if (far(x, y)) cluster('gold', x, y, 4, 1);
+    x = RI(6, mw - 7); y = RI(6, mh - 7);
+    if (far(x, y)) cluster('stone', x, y, 4, 1);
+    x = RI(6, mw - 7); y = RI(6, mh - 7);
+    if (far(x, y)) cluster('berry', x, y, 5, 1);
+  }
+}
+
+// ---------- hľadanie cesty (A*, 8 smerov, bez rezania rohov) ----------
+function findPath(sx, sy, isGoal, hx, hy, maxIter = 5000) {
+  const mw = S.mw, N = S.mw * S.mh, start = sx + sy * mw;
+  if (isGoal(sx, sy)) return [];
+  const g = new Float32Array(N).fill(1e9), from = new Int32Array(N).fill(-1), closed = new Uint8Array(N);
+  const heap = [];  // [f, idx]
+  const push = (f, i) => { heap.push([f, i]); let k = heap.length - 1; while (k > 0) { const p = (k - 1) >> 1; if (heap[p][0] <= heap[k][0]) break; [heap[p], heap[k]] = [heap[k], heap[p]]; k = p; } };
+  const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let k = 0; for (;;) { const l = 2 * k + 1, r = l + 1; let m = k; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === k) break; [heap[m], heap[k]] = [heap[k], heap[m]]; k = m; } } return top; };
+  const h = (x, y) => { const dx = Math.abs(x - hx), dy = Math.abs(y - hy); return Math.max(dx, dy) + .414 * Math.min(dx, dy); };
+  g[start] = 0; push(h(sx, sy), start);
+  let best = start, bestH = h(sx, sy), it = 0;
+  while (heap.length && it++ < maxIter) {
+    const [, cur] = pop();
+    if (closed[cur]) continue; closed[cur] = 1;
+    const x = cur % mw, y = (cur / mw) | 0;
+    if (isGoal(x, y)) return buildPath(from, cur, mw);
+    const hh = h(x, y); if (hh < bestH) { bestH = hh; best = cur; }
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      if (!dx && !dy) continue;
+      const nx = x + dx, ny = y + dy;
+      if (!walk(nx, ny)) continue;
+      if (dx && dy && (!walk(x + dx, y) || !walk(x, y + dy))) continue;
+      const ni = nx + ny * mw, ng = g[cur] + (dx && dy ? 1.414 : 1);
+      if (ng < g[ni]) { g[ni] = ng; from[ni] = cur; push(ng + h(nx, ny), ni); }
+    }
+  }
+  // cieľ nedosiahnuteľný – ideme aspoň čo najbližšie
+  return best === start ? null : buildPath(from, best, mw);
+}
+function buildPath(from, i, mw) {
+  const p = [];
+  while (from[i] !== -1) { p.push([i % mw + .5, ((i / mw) | 0) + .5]); i = from[i]; }
+  return p.reverse();
+}
+
+// ciele
+const adjTo = (x0, y0, s) => (x, y) => x >= x0 - 1 && x <= x0 + s && y >= y0 - 1 && y <= y0 + s && !(x >= x0 && x < x0 + s && y >= y0 && y < y0 + s);
+function pathToNode(u, n) { return findPath(Math.floor(u.x), Math.floor(u.y), adjTo(n.x, n.y, 1), n.x, n.y); }
+function pathToBld(u, b) {
+  const s = BLD[b.type].s;
+  if (BLD[b.type].walk) return findPath(Math.floor(u.x), Math.floor(u.y), (x, y) => x >= b.x && x < b.x + s && y >= b.y && y < b.y + s, b.x + s / 2, b.y + s / 2);
+  return findPath(Math.floor(u.x), Math.floor(u.y), adjTo(b.x, b.y, s), b.x + s / 2, b.y + s / 2);
+}
+function pathToPoint(u, x, y) {
+  let tx = Math.floor(x), ty = Math.floor(y);
+  if (!walk(tx, ty)) { const f = nearFree(tx, ty); if (!f) return null; tx = f[0]; ty = f[1]; }
+  return findPath(Math.floor(u.x), Math.floor(u.y), (a, b) => a === tx && b === ty, tx, ty);
+}
