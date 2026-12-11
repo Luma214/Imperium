@@ -1,5 +1,5 @@
 // ===== Imperium: Zrod Ríše – dáta hry (ceny, budovy, suroviny, tituly) =====
-const VERZIA = '0.5e2';
+const VERZIA = '0.5f';
 
 // Izometrická dlaždica 2:1
 const TW = 64, TH = 32;
@@ -15,12 +15,13 @@ const KINGDOMS = ['Britská ríša', 'Francúzske kráľovstvo', 'Španielska ko
 // techs = koľko vylepšení, trade = obchoduje na trhu, ageVil = s koľkými osadníkmi ide do veku 2, ageMin = najskôr v minúte
 // E2 hospodárstvo: q = osadníci v rade centra, gap = pri koľkých voľných miestach stavia dom, par = stavby naraz (okrem domu),
 // bld = koľko osadníkov stavia, move = koľkých presunie na inú prácu za jedno rozhodnutie
+// E3 prieskumník: trs = najvyšší stupeň pokladu, ktorý skúsi, ret = pri koľkých % životov ustúpi
 const DIFF = [
-  { name: 'Najľahší', think: 4,   vil: 15, hunt: 0, pen: 0, techs: 0, trade: 0, ageVil: 14, ageMin: 25, q: 1, gap: 0, par: 1, bld: 1, move: 1 },
-  { name: 'Ľahký',    think: 3,   vil: 25, hunt: 1, pen: 0, techs: 2, trade: 0, ageVil: 18, ageMin: 16, q: 1, gap: 2, par: 1, bld: 1, move: 1 },
-  { name: 'Stredný',  think: 2,   vil: 40, hunt: 1, pen: 1, techs: 5, trade: 0, ageVil: 20, ageMin: 11, q: 2, gap: 3, par: 1, bld: 2, move: 2 },
-  { name: 'Ťažký',    think: 1.5, vil: 60, hunt: 1, pen: 1, techs: 5, trade: 1, ageVil: 20, ageMin: 8,  q: 2, gap: 4, par: 2, bld: 2, move: 2 },
-  { name: 'Najťažší', think: 1,   vil: 99, hunt: 1, pen: 1, techs: 5, trade: 1, ageVil: 20, ageMin: 6,  q: 3, gap: 5, par: 2, bld: 3, move: 3 }
+  { name: 'Najľahší', think: 4,   vil: 15, hunt: 0, pen: 0, techs: 0, trade: 0, ageVil: 14, ageMin: 25, q: 1, gap: 0, par: 1, bld: 1, move: 1, trs: 1, ret: .5 },
+  { name: 'Ľahký',    think: 3,   vil: 25, hunt: 1, pen: 0, techs: 2, trade: 0, ageVil: 18, ageMin: 16, q: 1, gap: 2, par: 1, bld: 1, move: 1, trs: 2, ret: .45 },
+  { name: 'Stredný',  think: 2,   vil: 40, hunt: 1, pen: 1, techs: 5, trade: 0, ageVil: 20, ageMin: 11, q: 2, gap: 3, par: 1, bld: 2, move: 2, trs: 3, ret: .4 },
+  { name: 'Ťažký',    think: 1.5, vil: 60, hunt: 1, pen: 1, techs: 5, trade: 1, ageVil: 20, ageMin: 8,  q: 2, gap: 4, par: 2, bld: 2, move: 2, trs: 4, ret: .35 },
+  { name: 'Najťažší', think: 1,   vil: 99, hunt: 1, pen: 1, techs: 5, trade: 1, ageVil: 20, ageMin: 6,  q: 3, gap: 5, par: 2, bld: 3, move: 3, trs: 4, ret: .3 }
 ];
 
 // Suroviny

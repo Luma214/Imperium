@@ -257,7 +257,28 @@ function findPath(sx, sy, isGoal, hx, hy, maxIter = Math.min(30000, Math.max(500
 function buildPath(from, i, mw, start) {
   const p = [];
   while (i !== start) { p.push([i % mw + .5, ((i / mw) | 0) + .5]); i = from[i]; }
-  return p.reverse();
+  return smoothPath(p.reverse(), start % mw + .5, ((start / mw) | 0) + .5);
+}
+// dá sa ísť rovno z A do B? (osadník má okolo seba rezervu 0,3 políčka)
+function clearLine(ax, ay, bx, by) {
+  const n = Math.ceil(D(ax, ay, bx, by) / .25);
+  for (let i = 1; i <= n; i++) {
+    const x = ax + (bx - ax) * i / n, y = ay + (by - ay) * i / n;
+    if (!walk(Math.floor(x - .3), Math.floor(y - .3)) || !walk(Math.floor(x + .3), Math.floor(y - .3)) ||
+        !walk(Math.floor(x - .3), Math.floor(y + .3)) || !walk(Math.floor(x + .3), Math.floor(y + .3))) return false;
+  }
+  return true;
+}
+// vynechá body cesty, ktoré sa dajú obísť rovnou čiarou – chôdza je plynulá, nie po schodíkoch
+function smoothPath(p, sx, sy) {
+  if (p.length < 3) return p;
+  const out = []; let ax = sx, ay = sy, i = 0;
+  while (i < p.length) {
+    let j = Math.min(p.length - 1, i + 16);
+    while (j > i && !clearLine(ax, ay, p[j][0], p[j][1])) j--;
+    out.push(p[j]); ax = p[j][0]; ay = p[j][1]; i = j + 1;
+  }
+  return out;
 }
 
 // ciele

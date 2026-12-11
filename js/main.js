@@ -43,7 +43,7 @@ let fogT = 0, last = performance.now(), mmT = 0, saveT = 0, uiT = 0;
 function step(dt) {
   S.time += dt;
   for (const u of S.units) upUnit(u, dt);
-  upBlds(dt); upPens(dt); upAnimals(dt); upTech(dt); upMills(dt);
+  spread(dt); upBlds(dt); upPens(dt); upAnimals(dt); upTech(dt); upMills(dt);
   if ((fogT += dt) > .25) { fogT = 0; fogUpdate(); }
   // každý bot rozmýšľa tak často, ako mu dovolí obtiažnosť
   S.pl.forEach((p, o) => { if (!p.bot) return; p.bt = (p.bt || 0) + dt; if (p.bt >= DIFF[p.diff == null ? 1 : p.diff].think) { p.bt = 0; bot(o); } });

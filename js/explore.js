@@ -19,6 +19,7 @@ function fogUpdate() {
   for (const u of S.units) if (u.o === 0 && !u.down) reveal(u.x, u.y, u.k === 'exp' ? EXP.los : LOS.vil);
   for (const b of S.blds) if (b.o === 0) { const s = BLD[b.type].s; reveal(b.x + s / 2, b.y + s / 2, (b.type === 'tc' ? LOS.tc : LOS.bld) * (b.done >= 1 ? 1 : .6) + s / 2); }
   for (const a of S.anim) if (a.o === 0 && !a.dead) reveal(a.x, a.y, 3);
+  if (window.fogPaint) fogPaint();
 }
 const fogI = (x, y) => Math.floor(x) + Math.floor(y) * S.mw;
 const seen = (x, y) => !FOG || (inMap(Math.floor(x), Math.floor(y)) && FOG[fogI(x, y)] === 1);
@@ -75,7 +76,8 @@ function damageUnit(u, dmg, from) {
   if (u.down) return;
   u.hp -= dmg; u.hurt = S.time;
   // prieskumník sa bráni sám, ak práve nič nerobí
-  if (u.k === 'exp' && from && (u.task === 'idle' || u.task === 'treasure')) { u.task = 'attack'; u.tgt = from.id; u.path = null; u.pk = null; }
+  // bot: bráni sa aj pri prieskume (nie pri ústupe)
+  if (u.k === 'exp' && from && (u.task === 'idle' || u.task === 'treasure' || (u.o !== 0 && u.task === 'move' && !u.ret))) { u.task = 'attack'; u.tgt = from.id; u.path = null; u.pk = null; }
   if (u.hp > 0) return;
   if (u.k === 'exp') {
     u.hp = 0; u.down = EXP.revive; u.task = 'idle'; u.path = null;

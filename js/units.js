@@ -165,6 +165,25 @@ function upUnit(u, dt) {
     }
   }
 }
+// ---------- nečinní sa rozostúpia (nestoja jeden v druhom) ----------
+function spread(dt) {
+  const idle = S.units.filter(u => u.task === 'idle' && !u.down);
+  if (!idle.length) return;
+  for (const u of idle) {
+    let px = 0, py = 0;
+    for (const v of S.units) {
+      if (v === u || v.down) continue;
+      const dx = u.x - v.x, dy = u.y - v.y, d = Math.hypot(dx, dy);
+      if (d >= .5) continue;
+      if (d < .01) { const a = (u.id % 12) / 12 * 6.283; px += Math.cos(a) * .5; py += Math.sin(a) * .5; }
+      else { px += dx / d * (.5 - d); py += dy / d * (.5 - d); }
+    }
+    const l = Math.hypot(px, py); if (l < .01) continue;
+    const m = Math.min(l, .8 * dt), nx = u.x + px / l * m, ny = u.y + py / l * m;
+    if (walk(Math.floor(nx), Math.floor(ny))) { u.x = nx; u.y = ny; }
+  }
+}
+
 // ---------- miesta pri surovine ----------
 function workers(t, me) { const k = gkey(t); return S.units.filter(x => x !== me && x.task === 'gather' && x.gk === k); }
 function freeSlot(t, me) {

@@ -5,8 +5,9 @@ const cam = { x: 0, y: 0, z: 1 };
 let HIT = [];          // čo je kde na obrazovke (na ťukanie), poradie = poradie kreslenia
 let NOW = 0;           // čas animácií (s)
 
+// plátno najviac 2× (3× na iPhone bolo 2× pomalšie, rozdiel nevidno)
 function resize() {
-  dpr = Math.min(3, window.devicePixelRatio || 1); VW = innerWidth; VH = innerHeight;
+  dpr = Math.min(2, window.devicePixelRatio || 1); VW = innerWidth; VH = innerHeight;
   cv.width = VW * dpr; cv.height = VH * dpr; cv.style.width = VW + 'px'; cv.style.height = VH + 'px';
 }
 addEventListener('resize', () => { resize(); clampCam(); });
@@ -148,17 +149,24 @@ function drawTreasure(t, selected) {
   HIT.push({ o: t, x0: sx - 25, y0: sy - im.dh, x1: sx + 25, y1: sy + 4, unit: 1 });
 }
 // hmla vojny: neobjavené = čierne, objavené ale teraz nevidíš = stmavené
-function drawFog(x0, x1, y0, y1, onScr) {
+// (1 bod = 1 políčko v malom obrázku, ktorý sa natočí do izometrie – rovnaký vzhľad, ale jedno kreslenie namiesto tisícov)
+let FOGC = null;
+function fogPaint() {
   if (!FOG) return;
-  const blk = new Path2D(), gry = new Path2D(), e = .03;
-  const dia = (p, x, y) => { p.moveTo(isoX(x - e, y - e), isoY(x - e, y - e)); p.lineTo(isoX(x + 1 + e, y - e), isoY(x + 1 + e, y - e)); p.lineTo(isoX(x + 1 + e, y + 1 + e), isoY(x + 1 + e, y + 1 + e)); p.lineTo(isoX(x - e, y + 1 + e), isoY(x - e, y + 1 + e)); p.closePath(); };
-  for (let y = Math.max(0, y0 - 3); y <= y1; y++) for (let x = Math.max(0, x0 - 3); x <= x1; x++) {
-    if (!onScr(x + .5, y + .5)) continue;
-    const i = x + y * S.mw;
-    if (!FOG[i]) dia(blk, x, y); else if (!VIS[i]) dia(gry, x, y);
+  if (!FOGC || FOGC.width !== S.mw || FOGC.height !== S.mh) { FOGC = document.createElement('canvas'); FOGC.width = S.mw; FOGC.height = S.mh; FOGC.c = FOGC.getContext('2d'); FOGC.d = FOGC.c.createImageData(S.mw, S.mh); }
+  const p = FOGC.d.data;
+  for (let i = 0, n = FOG.length; i < n; i++) {
+    const k = i * 4;
+    if (!FOG[i]) { p[k] = 7; p[k + 1] = 9; p[k + 2] = 10; p[k + 3] = 255; }
+    else if (!VIS[i]) { p[k] = 8; p[k + 1] = 10; p[k + 2] = 6; p[k + 3] = 107; }
+    else p[k + 3] = 0;
   }
-  ctx.fillStyle = 'rgba(8,10,6,.42)'; ctx.fill(gry);
-  ctx.fillStyle = '#07090a'; ctx.fill(blk);
+  FOGC.c.putImageData(FOGC.d, 0, 0);
+}
+function drawFog() {
+  if (!FOG || !FOGC) return;
+  ctx.save(); ctx.transform(TW / 2, TH / 2, -TW / 2, TH / 2, 0, 0);
+  ctx.imageSmoothingEnabled = false; ctx.drawImage(FOGC, 0, 0); ctx.restore();
 }
 
 // zviera: stojí / kráča (striedanie 2 obrázkov) / zabité
@@ -220,7 +228,7 @@ function draw() {
   list.sort((a, b) => a[0] - b[0]);
   const selId = UI.sel.obj;
   for (const [, k, o] of list) k === 0 ? drawNode(o) : k === 1 ? drawBld(o) : k === 2 ? drawUnit(o, selU.has(o.id)) : k === 3 ? drawAnimal(o, o.id === selId) : drawTreasure(o, o.id === selId);
-  drawFog(x0, x1, y0, y1, onScr);
+  drawFog();
   // zhromaždisko vybraného centra mesta (alebo pri jeho nastavovaní)
   const rtc = UI.rally ? BYID.get(UI.rally) : (selObj && selObj.type === 'tc' && selObj.o === 0 ? selObj : null);
   if (rtc && rtc.rally) drawRally(rtc);
