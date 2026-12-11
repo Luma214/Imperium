@@ -16,10 +16,16 @@ Webová stratégia (štýl Stronghold / Age of Empires 3) pre iPhone, GitHub Pag
 ## Assets
 oak1-3, pine1-3, stone1-3, gold1-3, berry1-3, grass1-4 (izometrické dlaždice), towncenter, house1-2, farm, barracks, market, tower_wood, tower_stone, vil_*, ic_food/wood/stone/gold/house/farm/tc/vil (ikonky)
 
-## Postup (každý krok zvlášť)
-1. **v0.2** – izometrická mapa so spritmi, hlavné menu + profil Panovník (meno, titul, XP), Kronika činov (základné achievementy), panel výberu ako v AoE (ťuk na osadníka → ikonky stavieb s názvom a cenou; ťuk na centrum → tréning s lištou), info o vybranom objekte (napr. „Dub – drevo 87/100“ s lištou), lišta postupu zbierania/stavby
-2. Kasárne, vojaci, boj, výhra (Dobyvateľ)
-3. Éry
-4. Veže, trh, hradby
-5. Nastavenie Dobyvateľa (mapa, počet botov, obtiažnosť)
-6. Vek bez konca
+## Pravidlá práce
+- Každý krok = nová konverzácia, s plným limitom. Kód rozdelený na menšie súbory (js/map.js, js/units.js, js/ui.js, js/bot.js, js/menu.js…), opravy len v dotknutom súbore.
+- Po každej hotovej časti commit + push na main. Michal testuje na luma214.github.io/imperium a posiela spätnú väzbu naraz v jednom zozname.
+- Pred krokom, ktorý potrebuje novú grafiku, dať Michalovi texty pre Gemini (rovnaký štýl: Stronghold 2001, izometria 2:1, magenta #FF00FF pozadie).
+
+## Postup
+1. **v0.2 Nový základ** – izometrická mapa so spritmi z assets (tráva, stromy, kamene, zlato, kríky, budovy, osadník prefarbený na farbu hráča, animácia kódom), hlavné menu (Pokračovať, Dobyvateľ, Vek bez konca, Panovník, Kronika činov, Nastavenia), profil Panovník (meno, titul, XP lišta), Kronika činov (achievementy z toho, čo hra vie), panel výberu ako v AoE (osadník → ikonky stavieb s názvom a cenou; centrum → tréning s lištou), info o vybranom objekte (napr. „Dub – drevo 87/100“), lišta postupu zbierania a stavby, osadníci obchádzajú prekážky.
+2. **v0.3 Vojna** – kasárne, pešiak, lukostrelec, jazdec, boj, HP jednotiek a budov, bot útočí, výhra/prehra, XP za výhru. (Gemini: vojaci)
+3. **v0.4 Éry** – doba kamenná → bronzová → stredovek → renesancia, postup cez centrum, vylepšenia a nové jednotky, budovy menia vzhľad. (Gemini: budovy pre éry)
+4. **v0.5 Obrana a obchod** – veže (drevená, kamenná), hradby a brána, trh (výmena surovín), kováč (vylepšenia). (Gemini: hradby, kováč)
+5. **v0.6 Dobyvateľ naplno** – nastavenie veľkosti mapy, počtu botov (1–5) a obtiažnosti, hmla vojny, minimapa, obliehacie stroje. (Gemini: katapult, baranidlo)
+6. **v0.7 Vek bez konca** – veľký svet, boti sa rozvíjajú, obchodujú, uzatvárajú spojenectvá a vojny, vznik nových civilizácií, diplomacia.
+7. **Ladenie** – vyváženie, výkon, opravy podľa testov.
