@@ -28,7 +28,7 @@ function renderMenu(scr) {
       <div class="mlist">
         ${canCont ? `<button class="mb gold" data-m="cont">▶ Pokračovať</button>` : ''}
         <button class="mb" data-m="dob">⚔️ Dobyvateľ<small>bitka proti botom</small></button>
-        <button class="mb lock" data-m="vek">♾️ Vek bez konca<small>pripravujeme – v0.7</small></button>
+        <button class="mb lock" data-m="vek">♾️ Vek bez konca<small>pripravujeme – v1.0</small></button>
         <button class="mb" data-m="prof">👑 Panovník<small>tvoj profil a titul</small></button>
         <button class="mb" data-m="kron">📜 Kronika činov<small>${Object.keys(PROF.ach).length} / ${ACH.length} činov</small></button>
         <button class="mb" data-m="set">⚙️ Nastavenia</button>
@@ -38,8 +38,8 @@ function renderMenu(scr) {
     h = `<h3>⚔️ Dobyvateľ</h3><div class="card">
       <p>Postav ríšu skôr než súper. Boj, výhra a prehra prídu vo verzii 0.6 – zatiaľ si zmeráš sily v hospodárení. Lomy a zlaté bane sa nikdy neminú, ale je ich málo – dobre si ich stráž.</p>
       <label>Veľkosť mapy</label><div class="seg">${sz.map(([v, n]) => `<button data-sz="${v}" class="${menuOpts.size === v ? 'on' : ''}">${n}</button>`).join('')}</div>
-      <label>Súperi</label><div class="seg"><button class="on">1 bot</button><button class="dis">2–5 (v0.6)</button></div>
-      <label>Obtiažnosť</label><div class="seg"><button class="on">Ľahká</button><button class="dis">ďalšie (v0.6)</button></div>
+      <label>Súperi</label><div class="seg"><button class="on">1 bot</button><button class="dis">2–7 (v0.9)</button></div>
+      <label>Obtiažnosť</label><div class="seg"><button class="on">Ľahká</button><button class="dis">ďalšie (v0.9)</button></div>
       </div><button class="mb gold" data-m="start">Začať hru</button>${back}`;
   } else if (scr === 'prof') {
     const T = PROF.tot;

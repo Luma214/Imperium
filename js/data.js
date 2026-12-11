@@ -37,10 +37,10 @@ const BLD = {
               desc: '+5 obyvateľov.' },
   farm:     { name: 'Farma', s: 2, cost: { w: 60 }, time: 12, imgs: ['farm'], icon: 'ic_farm', walk: true, w: 1.05,
               desc: 'Nekonečný zdroj jedla pre 1 osadníka.' },
-  barracks: { name: 'Kasárne', s: 3, lock: 'v0.3', imgs: ['barracks'], w: 1.1 },
-  market:   { name: 'Trh', s: 3, lock: 'v0.5', imgs: ['market'], w: 1.1 },
-  tower_wood:  { name: 'Drevená veža', s: 1, lock: 'v0.5', imgs: ['tower_wood'], w: 1.3 },
-  tower_stone: { name: 'Kamenná veža', s: 2, lock: 'v0.5', imgs: ['tower_stone'], w: 0.8 }
+  barracks: { name: 'Kasárne', s: 3, lock: 'v0.6', imgs: ['barracks'], w: 1.1 },
+  market:   { name: 'Trh', s: 3, lock: 'v0.7', imgs: ['market'], w: 1.1 },
+  tower_wood:  { name: 'Drevená veža', s: 1, lock: 'v0.8', imgs: ['tower_wood'], w: 1.3 },
+  tower_stone: { name: 'Kamenná veža', s: 2, lock: 'v0.8', imgs: ['tower_stone'], w: 0.8 }
 };
 // Veľkosti mapy (dlaždice na stranu)
 const MAP_SIZES = [[64, 'Malá'], [96, 'Stredná'], [144, 'Veľká'], [216, 'Obrovská']];
