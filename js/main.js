@@ -38,6 +38,7 @@ function loop(now) {
     if ((saveT += fd) > 15) { saveT = 0; save(); }
     if ((uiT += fd) > .2) { uiT = 0; drawTop(); drawPanel(); if (window.tickProfile) tickProfile(); }
   }
+  camStep(fd);
   updatePlace();
   draw();
   requestAnimationFrame(loop);

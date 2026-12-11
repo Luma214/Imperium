@@ -17,6 +17,13 @@ img.ri { width: 14px; height: 14px; border-radius: 2px; vertical-align: -2px; ma
 #msg { position: fixed; left: 50%; transform: translateX(-50%); top: calc(env(safe-area-inset-top) + 52px); background: rgba(20, 12, 4, .8); border: 1px solid #8a6a3a;
   padding: 7px 14px; border-radius: 12px; font-size: 14px; opacity: 0; transition: opacity .3s; pointer-events: none; max-width: 90vw; text-align: center; z-index: 5; }
 
+/* tlačidlá priblíženia (vpravo) */
+#zoom { position: fixed; right: calc(env(safe-area-inset-right) + 8px); top: 50%; transform: translateY(-60%); display: flex; flex-direction: column; gap: 8px; z-index: 4; }
+#zoom button { width: 46px; height: 46px; border-radius: 50%; background: rgba(58, 40, 23, .82); border: 2px solid #a7804f; font-size: 26px; font-weight: bold; line-height: 1;
+  display: flex; align-items: center; justify-content: center; padding: 0 0 2px; box-shadow: 0 2px 6px #0008; }
+#zoom button:active { filter: brightness(1.4); transform: scale(.94); }
+#zHome { font-size: 22px !important; }
+
 /* panel výberu dole */
 #panel { position: fixed; left: 0; right: 0; bottom: 0; background: linear-gradient(#3a2817f2, #24180cf5); border-top: 2px solid #8a6a3a;
   padding: 6px calc(env(safe-area-inset-right) + 8px) calc(env(safe-area-inset-bottom) + 6px) calc(env(safe-area-inset-left) + 8px); display: flex; flex-direction: column; gap: 6px; }

@@ -23,7 +23,7 @@ function zoomAt(z, sx, sy) {
 }
 
 cv.addEventListener('touchstart', e => {
-  e.preventDefault(); const t = e.touches;
+  e.preventDefault(); camStop(); const t = e.touches;
   if (t.length === 1) { tst = { x: t[0].clientX, y: t[0].clientY, cx: cam.x, cy: cam.y, t: performance.now() }; tmoved = false; pinch = null; }
   else if (t.length === 2) {
     tmoved = true; const a = t[0], b = t[1];
@@ -49,11 +49,43 @@ cv.addEventListener('touchend', e => {
 }, { passive: false });
 
 // myš (na PC)
-cv.addEventListener('mousedown', e => { tst = { x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y }; tmoved = false; });
+cv.addEventListener('mousedown', e => { camStop(); tst = { x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y }; tmoved = false; });
 addEventListener('mousemove', e => {
   if (!tst) return; const dx = e.clientX - tst.x, dy = e.clientY - tst.y;
   if (Math.abs(dx) + Math.abs(dy) > 6) tmoved = true;
   if (tmoved) { cam.x = tst.cx - dx / cam.z; cam.y = tst.cy - dy / cam.z; clampCam(); }
 });
 addEventListener('mouseup', e => { if (tst && !tmoved && e.target === cv) onTap(tst.x, tst.y); tst = null; });
-cv.addEventListener('wheel', e => { e.preventDefault(); zoomAt(cam.z * (e.deltaY < 0 ? 1.1 : .9), e.clientX, e.clientY); }, { passive: false });
+cv.addEventListener('wheel', e => { e.preventDefault(); camStop(); zoomAt(cam.z * (e.deltaY < 0 ? 1.1 : .9), e.clientX, e.clientY); }, { passive: false });
+
+// ===== Plynulý pohyb kamery: tlačidlá +, −, návrat k centru =====
+let camA = null;   // cieľ animácie: { z: priblíženie, px, py: bod mapy (v izo bodoch), ktorý má byť v strede }
+const ZSTEP = 1.4;
+const viewMid = () => [cam.x + VW / 2 / cam.z, cam.y + VH / 2 / cam.z];
+function zoomBy(f) {
+  const z = CL((camA && camA.z ? camA.z : cam.z) * f, ZMIN, ZMAX);
+  camA = Object.assign(camA || {}, { z });
+}
+function goHome() {
+  if (!S) return;
+  const tc = S.blds.find(b => b.o === 0 && b.type === 'tc'), u = S.units.find(u => u.o === 0);
+  const t = tc ? [tc.x + 1.5, tc.y + 3] : u ? [u.x, u.y] : null; if (!t) return;
+  camA = Object.assign(camA || {}, { px: isoX(t[0], t[1]), py: isoY(t[0], t[1]) });
+}
+function camStop() { camA = null; }
+function camStep(dt) {
+  if (!camA || !S) return;
+  const k = 1 - Math.exp(-dt * 12);
+  let [mx, my] = viewMid(), done = true;
+  if (camA.z) { cam.z += (camA.z - cam.z) * k; if (Math.abs(camA.z - cam.z) > .002) done = false; else cam.z = camA.z; }
+  if (camA.px !== undefined) {
+    mx += (camA.px - mx) * k; my += (camA.py - my) * k;
+    if (Math.abs(camA.px - mx) + Math.abs(camA.py - my) > 1) done = false; else { mx = camA.px; my = camA.py; }
+  }
+  cam.x = mx - VW / 2 / cam.z; cam.y = my - VH / 2 / cam.z; clampCam();
+  if (done) camA = null;
+}
+const zBtn = (id, fn) => document.getElementById(id).addEventListener('click', e => { e.stopPropagation(); fn(); });
+zBtn('zIn', () => zoomBy(ZSTEP));
+zBtn('zOut', () => zoomBy(1 / ZSTEP));
+zBtn('zHome', goHome);
