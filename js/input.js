@@ -22,6 +22,21 @@ function zoomAt(z, sx, sy) {
   cam.z = CL(z, ZMIN, ZMAX); cam.x = wx - sx / cam.z; cam.y = wy - sy / cam.z; clampCam();
 }
 
+// dojazd mapy po pustení prsta
+let vel = null, fly = null;   // vel = rýchlosť prsta (body/s), fly = rýchlosť kamery
+function trackVel(x, y) {
+  const t = performance.now();
+  if (vel && t > vel.t) { const k = Math.min(1, (t - vel.t) / 50), ix = (x - vel.x) / (t - vel.t) * 1000, iy = (y - vel.y) / (t - vel.t) * 1000; vel.vx += (ix - vel.vx) * k; vel.vy += (iy - vel.vy) * k; vel.x = x; vel.y = y; vel.t = t; }
+  else vel = { x, y, t, vx: 0, vy: 0 };
+}
+function fling() {
+  if (vel && performance.now() - vel.t < 90 && Math.hypot(vel.vx, vel.vy) > 120) {
+    const sp = Math.min(3500, Math.hypot(vel.vx, vel.vy)) / Math.hypot(vel.vx, vel.vy);
+    fly = { x: -vel.vx * sp / cam.z, y: -vel.vy * sp / cam.z };
+  }
+  vel = null;
+}
+
 cv.addEventListener('touchstart', e => {
   e.preventDefault(); camStop(); const t = e.touches;
   if (t.length === 1) { tst = { x: t[0].clientX, y: t[0].clientY, cx: cam.x, cy: cam.y, t: performance.now() }; tmoved = false; pinch = null; }
@@ -40,12 +55,12 @@ cv.addEventListener('touchmove', e => {
   } else if (t.length === 1 && tst && !pinch) {
     const dx = t[0].clientX - tst.x, dy = t[0].clientY - tst.y;
     if (Math.abs(dx) + Math.abs(dy) > 10) tmoved = true;
-    if (tmoved) { cam.x = tst.cx - dx / cam.z; cam.y = tst.cy - dy / cam.z; clampCam(); }
+    if (tmoved) { cam.x = tst.cx - dx / cam.z; cam.y = tst.cy - dy / cam.z; clampCam(); trackVel(t[0].clientX, t[0].clientY); }
   }
 }, { passive: false });
 cv.addEventListener('touchend', e => {
   e.preventDefault();
-  if (!e.touches.length) { if (!tmoved && tst) onTap(tst.x, tst.y); tst = null; pinch = null; }
+  if (!e.touches.length) { if (!tmoved && tst) onTap(tst.x, tst.y); else if (tst && !pinch) fling(); tst = null; pinch = null; }
 }, { passive: false });
 
 // myš (na PC)
@@ -53,9 +68,9 @@ cv.addEventListener('mousedown', e => { camStop(); tst = { x: e.clientX, y: e.cl
 addEventListener('mousemove', e => {
   if (!tst) return; const dx = e.clientX - tst.x, dy = e.clientY - tst.y;
   if (Math.abs(dx) + Math.abs(dy) > 6) tmoved = true;
-  if (tmoved) { cam.x = tst.cx - dx / cam.z; cam.y = tst.cy - dy / cam.z; clampCam(); }
+  if (tmoved) { cam.x = tst.cx - dx / cam.z; cam.y = tst.cy - dy / cam.z; clampCam(); trackVel(e.clientX, e.clientY); }
 });
-addEventListener('mouseup', e => { if (tst && !tmoved && e.target === cv) onTap(tst.x, tst.y); tst = null; });
+addEventListener('mouseup', e => { if (tst && !tmoved && e.target === cv) onTap(tst.x, tst.y); else if (tst && tmoved) fling(); tst = null; });
 cv.addEventListener('wheel', e => { e.preventDefault(); camStop(); zoomAt(cam.z * (e.deltaY < 0 ? 1.1 : .9), e.clientX, e.clientY); }, { passive: false });
 
 // ===== Plynulý pohyb kamery: tlačidlá +, −, návrat k centru =====
@@ -72,8 +87,13 @@ function goHome() {
   const t = tc ? [tc.x + 1.5, tc.y + 3] : u ? [u.x, u.y] : null; if (!t) return;
   camA = Object.assign(camA || {}, { px: isoX(t[0], t[1]), py: isoY(t[0], t[1]) });
 }
-function camStop() { camA = null; }
+function camStop() { camA = null; fly = null; vel = null; }
 function camStep(dt) {
+  if (fly && S) {   // dojazd: rýchlosť postupne klesá
+    cam.x += fly.x * dt; cam.y += fly.y * dt; clampCam();
+    const f = Math.exp(-dt * 4.2); fly.x *= f; fly.y *= f;
+    if (Math.hypot(fly.x, fly.y) * cam.z < 15) fly = null;
+  }
   if (!camA || !S) return;
   const k = 1 - Math.exp(-dt * 12);
   let [mx, my] = viewMid(), done = true;
