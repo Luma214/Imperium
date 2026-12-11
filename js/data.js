@@ -1,5 +1,5 @@
 // ===== Imperium: Zrod Ríše – dáta hry (ceny, budovy, suroviny, tituly) =====
-const VERZIA = '0.2.1';
+const VERZIA = '0.4';
 
 // Izometrická dlaždica 2:1
 const TW = 64, TH = 32;
@@ -17,12 +17,13 @@ const RES = {
 };
 
 // Prírodné zdroje na mape
+// inf = nekonečný zdroj (lomy a bane sa nikdy neminú), stromy po vyťažení zmiznú
 const NODE = {
-  oak:   { k: 'w', name: 'Dub',              a: 100, imgs: ['oak1', 'oak2', 'oak3'],       w: 1.25 },
-  pine:  { k: 'w', name: 'Borovica',         a: 100, imgs: ['pine1', 'pine2', 'pine3'],    w: 1.05 },
-  berry: { k: 'f', name: 'Kríky s bobuľami', a: 125, imgs: ['berry1', 'berry2', 'berry3'], w: 0.95 },
-  stone: { k: 's', name: 'Kameňolom',        a: 250, imgs: ['stone1', 'stone2', 'stone3'], w: 1.05 },
-  gold:  { k: 'g', name: 'Zlatá žila',       a: 250, imgs: ['gold1', 'gold2', 'gold3'],    w: 1.05 }
+  oak:   { k: 'w', name: 'Dub',              a: 400, imgs: ['oak1', 'oak2', 'oak3'],       w: 1.25 },
+  pine:  { k: 'w', name: 'Borovica',         a: 400, imgs: ['pine1', 'pine2', 'pine3'],    w: 1.05 },
+  berry: { k: 'f', name: 'Kríky s bobuľami', a: 200, imgs: ['berry1', 'berry2', 'berry3'], w: 0.95 },
+  stone: { k: 's', name: 'Kameňolom',        a: 1,   imgs: ['stone1', 'stone2', 'stone3'], w: 1.05, inf: 1 },
+  gold:  { k: 'g', name: 'Zlatá baňa',       a: 1,   imgs: ['gold1', 'gold2', 'gold3'],    w: 1.05, inf: 1 }
 };
 // Rýchlosť zberu (sekundy na 1 kus) a nosnosť
 const GATHER = { w: 0.8, f: 0.7, s: 1.0, g: 1.0, farm: 1.1 };
@@ -41,6 +42,8 @@ const BLD = {
   tower_wood:  { name: 'Drevená veža', s: 1, lock: 'v0.5', imgs: ['tower_wood'], w: 1.3 },
   tower_stone: { name: 'Kamenná veža', s: 2, lock: 'v0.5', imgs: ['tower_stone'], w: 0.8 }
 };
+// Veľkosti mapy (dlaždice na stranu)
+const MAP_SIZES = [[64, 'Malá'], [96, 'Stredná'], [144, 'Veľká'], [216, 'Obrovská']];
 const BUILD_MENU = ['house', 'farm', 'tc', 'barracks', 'market', 'tower_wood', 'tower_stone'];
 
 // Osadník

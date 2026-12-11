@@ -128,7 +128,7 @@ function upUnit(u, dt) {
       const rate = isFarm ? GATHER.farm : GATHER[u.ck];
       while (u.t >= rate) {
         u.t -= rate; u.carry++;
-        if (!isFarm) { t.a--; if (t.a <= 0) { removeNode(t); break; } }
+        if (!isFarm && !NODE[t.t].inf) { t.a--; if (t.a <= 0) { removeNode(t); break; } }
         if (u.carry >= CARRY) break;
       }
     }

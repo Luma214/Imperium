@@ -1,6 +1,6 @@
 // ===== Hlavné menu, Dobyvateľ, Panovník, Kronika činov, Nastavenia =====
 const M = $('menu');
-let menuOpts = { size: 48 };
+let menuOpts = { size: 96 };
 
 function showMenu(screen) {
   window.PAUSED = true; UI.place = null; save(); saveProf();
@@ -34,9 +34,9 @@ function renderMenu(scr) {
         <button class="mb" data-m="set">⚙️ Nastavenia</button>
       </div><div class="ver">verzia ${VERZIA}</div>`;
   } else if (scr === 'dob') {
-    const sz = [[40, 'Malá'], [48, 'Stredná'], [64, 'Veľká'], [96, 'Obrovská']];
+    const sz = MAP_SIZES;
     h = `<h3>⚔️ Dobyvateľ</h3><div class="card">
-      <p>Postav ríšu skôr než súper. Boj, výhra a prehra prídu vo verzii 0.3 – zatiaľ si zmeráš sily v hospodárení.</p>
+      <p>Postav ríšu skôr než súper. Boj, výhra a prehra prídu vo verzii 0.6 – zatiaľ si zmeráš sily v hospodárení. Lomy a zlaté bane sa nikdy neminú, ale je ich málo – dobre si ich stráž.</p>
       <label>Veľkosť mapy</label><div class="seg">${sz.map(([v, n]) => `<button data-sz="${v}" class="${menuOpts.size === v ? 'on' : ''}">${n}</button>`).join('')}</div>
       <label>Súperi</label><div class="seg"><button class="on">1 bot</button><button class="dis">2–5 (v0.6)</button></div>
       <label>Obtiažnosť</label><div class="seg"><button class="on">Ľahká</button><button class="dis">ďalšie (v0.6)</button></div>
@@ -53,7 +53,7 @@ function renderMenu(scr) {
         <tr><td>Budovy</td><td>${T.built}</td><td>Osadníci</td><td>${T.trained}</td></tr>
         <tr><td>Hry</td><td>${T.games}</td><td>Výhry</td><td>${T.wins}</td></tr>
         <tr><td>Čas hrania</td><td colspan="3">${fmtTime(T.time)}</td></tr>
-      </table><small class="hint">XP získaš za suroviny (1 XP za 10), stavby (10), osadníkov (5), činy v Kronike (25) a výhry (od v0.3).</small></div>${back}`;
+      </table><small class="hint">XP získaš za suroviny (1 XP za 10), stavby (10), osadníkov (5), činy v Kronike (25) a výhry (od v0.6).</small></div>${back}`;
   } else if (scr === 'kron') {
     h = `<h3>📜 Kronika činov</h3><div class="sub">${Object.keys(PROF.ach).length} / ${ACH.length}</div><div class="achs">` +
       ACH.map(a => { const d = PROF.ach[a.id]; return `<div class="ach ${d ? 'on' : ''}"><span>${d ? '🏆' : '🔒'}</span><div><b>${a.name}</b><small>${a.desc}${d ? ' · ' + new Date(d).toLocaleDateString('sk-SK') : ''}</small></div></div>`; }).join('') + `</div>${back}`;

@@ -147,7 +147,9 @@ function drawPanel() {
     sig += acts.map(a => a[4]).join();
   } else if (st.k === 'node') {
     const n = st.o, k = NODE[n.t].k;
-    info = `<img class="por" src="assets/${NODE[n.t].imgs[n.v % 3]}.png"><div class="pt"><b>${nodeName(n)}</b><small>${RES[k].name} ${n.a}/${n.max}</small>${barHtml(n.a / n.max, '#c9a35a')}</div>`;
+    info = NODE[n.t].inf
+      ? `<img class="por" src="assets/${NODE[n.t].imgs[n.v % 3]}.png"><div class="pt"><b>${nodeName(n)}</b><small>${RES[k].name} · nikdy sa neminie</small></div>`
+      : `<img class="por" src="assets/${NODE[n.t].imgs[n.v % 3]}.png"><div class="pt"><b>${nodeName(n)}</b><small>${RES[k].name} ${n.a}/${n.max}</small>${barHtml(n.a / n.max, '#c9a35a')}</div>`;
   } else if (st.k === 'enemyUnit') {
     info = `<img class="por" src="assets/ic_vil.png"><div class="pt"><b>${VIL.name}</b><small>${S.pl[st.o.o].name}</small></div>`;
   } else {
