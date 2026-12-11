@@ -58,7 +58,7 @@ function goNear(u, key, x, y, s, inside, pathFn, dt) {
 function face(u, x, y) { const sx = isoX(x - u.x, y - u.y); if (Math.abs(sx) > .01) u.dir = sx > 0 ? 1 : -1; }
 // zapamätá si zber, aby sa k nemu po stavbe vrátil
 function rememberWork(u) { if (u.task === 'gather' && u.ck) u.prev = { tgt: u.tgt, ck: u.ck }; else if (u.task !== 'build') u.prev = null; }
-function setIdle(u) { u.prev = null; u.task = 'idle'; u.path = null; u.pk = null; u.fail = 0; }
+function setIdle(u) { u.prev = null; u.gk = null; u.task = 'idle'; u.path = null; u.pk = null; u.fail = 0; }
 
 // ---------- jeden osadník ----------
 function upUnit(u, dt) {
@@ -73,9 +73,9 @@ function upUnit(u, dt) {
     const b = BYID.get(u.tgt);
     if (!b) { setIdle(u); return; }
     if (b.done >= 1) {
-      if (b.type === 'farm' && !farmTaken(b, u)) { u.task = 'gather'; u.ck = 'f'; u.prev = null; return; }
+      if (b.type === 'farm' && freeSlot(b, u) >= 0) { u.task = 'gather'; u.ck = 'f'; u.gk = null; u.prev = null; return; }
       // po dostavaní sa osadník vráti k práci, ktorú robil predtým
-      if (u.prev) { const p = u.prev; u.prev = null; u.task = 'gather'; u.ck = p.ck; u.tgt = BYID.has(p.tgt) ? p.tgt : 0; u.path = null; u.pk = null; u.fail = 0; return; }
+      if (u.prev) { const p = u.prev; u.prev = null; u.task = 'gather'; u.ck = p.ck; u.gk = null; u.tgt = BYID.has(p.tgt) ? p.tgt : 0; u.path = null; u.pk = null; u.fail = 0; return; }
       // pomôž s inou rozostavanou budovou nablízku
       const nb = S.blds.find(o => o.o === u.o && o.done < 1 && rectDist(u, o.x, o.y, BLD[o.type].s) < 8);
       if (nb) { u.tgt = nb.id; return; }
@@ -92,54 +92,96 @@ function upUnit(u, dt) {
   }
   if (u.task === 'gather') {
     let t = BYID.get(u.tgt);
-    // plné ruky (alebo iný druh) -> do centra
-    if (u.carry >= CARRY || (u.carry && (!t || kindOf(t) !== u.ck))) {
-      const d = dropOf(u); if (!d) { setIdle(u); return; }
-      const s = BLD[d.type].s, r = goNear(u, 'd' + d.id, d.x, d.y, s, false, () => pathToBld(u, d), dt);
-      if (r === -1) { setIdle(u); return; }
-      if (r === 1) {
-        S.pl[u.o].res[u.ck] += u.carry;
-        if (u.o === 0) S.stats.gathered[u.ck] += u.carry;
-        ev('gather', { o: u.o, k: u.ck, n: u.carry });
-        u.carry = 0; u.pk = null;
-      }
-      return;
-    }
+    if (t && !t.t && (t.type !== 'farm' || t.done < 1)) t = null;
+    // surovina zmizla – nájdeme najbližšiu rovnakú s voľným miestom
     if (!t) {
-      const k = u.ck || 'f', n = nearestNode(k, u.x, u.y, 14);
-      if (n) { u.tgt = n.id; u.pk = null; } else if (k === 'f' && (t = freeFarm(u))) { u.tgt = t.id; } else setIdle(u);
+      const k = u.ck || 'f';
+      t = nearestFree(k, u.x, u.y, u, 14) || (k === 'f' ? freeFarm(u) : null);
+      if (t) { u.tgt = t.id; u.gk = null; u.pk = null; } else idleFull(u);
       return;
     }
-    const isFarm = !t.t, s = isFarm ? BLD.farm.s : 1;
-    const r = goNear(u, 'g' + t.id, t.x, t.y, s, isFarm, () => isFarm ? pathToBld(u, t) : pathToNode(u, t), dt);
+    // obsadíme si miesto (strom 3, kríky 3, farma 5, baňa a lom 10)
+    if (u.gk !== gkey(t)) {
+      const sl = freeSlot(t, u);
+      if (sl < 0) {
+        const alt = t.t ? nearestFree(kindOf(t), t.x, t.y, u, NODE[t.t].inf ? 24 : 14) : freeFarm(u);
+        if (alt && alt !== t) { u.tgt = alt.id; u.pk = null; return; }
+        idleFull(u); return;
+      }
+      u.gk = gkey(t); u.slot = sl; u.pk = null; u.fail = 0;
+    }
+    const sps = slotSpots(t), sp = sps[u.slot % Math.max(1, sps.length)];
+    const r = sp ? goPoint(u, 'g' + t.id + ':' + u.slot, sp[0], sp[1], dt) : -1;
     if (r === -1) {
       // nedá sa k nemu dostať – skúsime iný rovnakého druhu
-      u.tried = (u.tried || 0) + 1;
-      if (u.tried > 3 || isFarm) { u.tried = 0; setIdle(u); return; }
+      u.gk = null; u.tried = (u.tried || 0) + 1;
+      if (u.tried > 3 || !t.t) { u.tried = 0; setIdle(u); return; }
       const k = kindOf(t); let best = null, bd = 1e9;
-      for (const n of S.nodes) if (n !== t && NODE[n.t].k === k) { const d = D(u.x, u.y, n.x, n.y) + (n.id === u.lastBad ? 999 : 0); if (d < bd) { bd = d; best = n; } }
-      u.lastBad = t.id; if (best) { u.tgt = best.id; u.pk = null; } else setIdle(u);
+      for (const n of S.nodes) if (gkey(n) !== gkey(t) && NODE[n.t].k === k && freeSlot(n, u) >= 0) { const d = D(u.x, u.y, n.x, n.y) + (gkey(n) === u.lastBad ? 999 : 0); if (d < bd) { bd = d; best = n; } }
+      u.lastBad = gkey(t); if (best) { u.tgt = best.id; u.pk = null; } else setIdle(u);
       return;
     }
     if (r === 1) {
       u.tried = 0; u.ck = kindOf(t); u.working = true;
-      if (!isFarm) face(u, t.x + .5, t.y + .5); else if (Math.random() < dt * .3) u.dir = -u.dir;
-      u.t += dt;
-      const rate = isFarm ? GATHER.farm : GATHER[u.ck];
-      while (u.t >= rate) {
-        u.t -= rate; u.carry++;
-        if (!isFarm && !NODE[t.t].inf) { t.a--; if (t.a <= 0) { removeNode(t); break; } }
-        if (u.carry >= CARRY) break;
+      if (t.t) face(u, sp[2].x + .5, sp[2].y + .5); else if (Math.random() < dt * .3) u.dir = -u.dir;
+      // AoE3: bez nosenia – kus ide hneď do zásob
+      u.t += dt * GATHER[t.t ? NODE[t.t].rate : 'farm'];
+      if (u.t >= 1) {
+        let n = Math.floor(u.t); u.t -= n;
+        if (t.t && !NODE[t.t].inf) { n = Math.min(n, t.a); t.a -= n; }
+        S.pl[u.o].res[u.ck] += n;
+        if (u.o === 0) S.stats.gathered[u.ck] += n;
+        ev('gather', { o: u.o, k: u.ck, n });
+        u.fl = (u.fl || 0) + n;
+        if (u.fl >= FLOAT_N) { u.fl -= FLOAT_N; if (u.o === 0) addFloat(u, FLOAT_N, u.ck); }
+        if (t.t && !NODE[t.t].inf && t.a <= 0) { removeNode(t); u.gk = null; }
       }
     }
   }
 }
-function farmTaken(f, me) { return S.units.some(x => x !== me && x.task === 'gather' && x.tgt === f.id); }
-function freeFarm(u) {
-  let best = null, bd = 1e9;
-  for (const b of S.blds) if (b.o === u.o && b.type === 'farm' && b.done >= 1 && !farmTaken(b, u)) { const d = D(u.x, u.y, b.x, b.y); if (d < bd) { bd = d; best = b; } }
+// ---------- miesta pri surovine ----------
+function workers(t, me) { const k = gkey(t); return S.units.filter(x => x !== me && x.task === 'gather' && x.gk === k); }
+function freeSlot(t, me) {
+  const n = Math.min(slotsOf(t), slotSpots(t).length); if (!n) return -1;
+  const used = new Set(workers(t, me).map(x => x.slot));
+  for (let i = 0; i < n; i++) if (!used.has(i)) return i;
+  return -1;
+}
+// najbližšia surovina druhu k s voľným miestom
+function nearestFree(k, x, y, me, max = 1e9) {
+  let best = null, bd = max; const full = new Set();
+  for (const n of S.nodes) if (NODE[n.t].k === k) {
+    const g = gkey(n); if (full.has(g)) continue;
+    const d = D(x, y, n.x + .5, n.y + .5); if (d >= bd) continue;
+    if (freeSlot(n, me) < 0) { full.add(g); continue; }
+    bd = d; best = n;
+  }
   return best;
 }
+function freeFarm(u) {
+  let best = null, bd = 1e9;
+  for (const b of S.blds) if (b.o === u.o && b.type === 'farm' && b.done >= 1 && freeSlot(b, u) >= 0) { const d = D(u.x, u.y, b.x, b.y); if (d < bd) { bd = d; best = b; } }
+  return best;
+}
+function idleFull(u) { setIdle(u); if (u.o === 0 && window.msg) msg('Žiadne voľné miesto pri surovine'); }
+// presun na presný bod (miesto pri surovine). 1 = sme tam, 0 = ideme, -1 = nedá sa
+function goPoint(u, key, x, y, dt) {
+  if (D(u.x, u.y, x, y) < .06) { u.path = null; u.pk = null; return 1; }
+  if (u.pk !== key || !u.path) {
+    if (u.pk !== key) u.fail = 0;
+    const p = pathToPoint(u, x, y); u.pk = key;
+    if (!p) { u.path = null; return -1; }
+    const e = p.length ? p[p.length - 1] : [u.x, u.y];
+    if (Math.floor(e[0]) !== Math.floor(x) || Math.floor(e[1]) !== Math.floor(y)) { u.path = null; return -1; }
+    p.push([x, y]); u.path = p;
+  }
+  if (!u.path.length) { u.fail = (u.fail || 0) + 1; if (u.fail > 3) return -1; u.path = [[x, y]]; }
+  follow(u, dt);
+  return 0;
+}
+// „+5“ nad hlavou (len na obrazovke, neukladá sa)
+const FLOATS = [];
+function addFloat(u, n, k) { FLOATS.push({ x: u.x, y: u.y, n, k, t: performance.now() / 1000 }); if (FLOATS.length > 60) FLOATS.shift(); }
 
 // ---------- budovy ----------
 function upBlds(dt) {
@@ -152,8 +194,10 @@ function upBlds(dt) {
       const u = addUnit(b.o, f[0] + .5, f[1] + .5);
       if (b.o === 0) S.stats.trained++;
       ev('trained', u);
-      // zhromaždisko: ak je nastavené, osadník ide rovno pracovať
-      if (b.rally) { const t = BYID.get(b.rally); if (t) cmdTarget([u], t); }
+      // zhromaždisko: surovina/farma = ide rovno pracovať, bod na zemi = ide tam
+      const ra = b.rally;
+      if (ra && ra.id) { const t = BYID.get(ra.id); if (t) cmdTarget([u], t); else b.rally = null; }
+      else if (ra && ra.x !== undefined) cmdMove([u], ra.x, ra.y);
     }
   }
 }
@@ -170,18 +214,17 @@ function untrain(o, b) { if (b && b.q > 0) { b.q--; if (!b.q) b.qt = 0; refund(o
 function cmdTarget(us, t) {
   // t = zdroj alebo budova
   for (const u of us) {
-    u.path = null; u.pk = null; u.fail = 0;
+    u.path = null; u.pk = null; u.fail = 0; u.gk = null;
     if (!t.t && t.done < 1) rememberWork(u); else u.prev = null;
-    if (t.t) { u.task = 'gather'; u.tgt = t.id; if (u.ck !== NODE[t.t].k && !u.carry) u.ck = NODE[t.t].k; }
+    if (t.t) { u.task = 'gather'; u.tgt = t.id; u.ck = NODE[t.t].k; }
     else if (t.done < 1) { u.task = 'build'; u.tgt = t.id; }
-    else if (t.type === 'farm') { u.task = 'gather'; u.tgt = t.id; }
-    else if (BLD[t.type].drop && u.carry) { u.task = 'gather'; u.tgt = 0; }
+    else if (t.type === 'farm') { u.task = 'gather'; u.tgt = t.id; u.ck = 'f'; }
     else { u.task = 'move'; u.tx = t.x + BLD[t.type].s / 2; u.ty = t.y + BLD[t.type].s + .5; }
   }
 }
 function cmdMove(us, x, y) {
   us.forEach((u, i) => {
-    u.task = 'move'; u.path = null; u.pk = null; u.prev = null;
+    u.task = 'move'; u.path = null; u.pk = null; u.prev = null; u.gk = null;
     u.tx = x + (i % 3 - 1) * .7; u.ty = y + Math.floor(i / 3) * .7;
   });
 }
@@ -190,7 +233,7 @@ function placeBuilding(o, type, x, y, builders) {
   const m = missing(o, BLD[type].cost); if (m) return m;
   pay(o, BLD[type].cost);
   const b = addBld(o, type, x, y, false);
-  builders.forEach(u => { rememberWork(u); u.task = 'build'; u.tgt = b.id; u.path = null; u.pk = null; });
+  builders.forEach(u => { rememberWork(u); u.gk = null; u.task = 'build'; u.tgt = b.id; u.path = null; u.pk = null; });
   return b;
 }
 function cancelBuilding(b) {

@@ -1,5 +1,5 @@
 // ===== Imperium: Zrod Ríše – dáta hry (ceny, budovy, suroviny, tituly) =====
-const VERZIA = '0.4';
+const VERZIA = '0.5a';
 
 // Izometrická dlaždica 2:1
 const TW = 64, TH = 32;
@@ -18,16 +18,18 @@ const RES = {
 
 // Prírodné zdroje na mape
 // inf = nekonečný zdroj (lomy a bane sa nikdy neminú), stromy po vyťažení zmiznú
+// slots = koľko osadníkov naraz (pri bani a lome platí pre celú skupinu políčok)
 const NODE = {
-  oak:   { k: 'w', name: 'Dub',              a: 400, imgs: ['oak1', 'oak2', 'oak3'],       w: 1.25 },
-  pine:  { k: 'w', name: 'Borovica',         a: 400, imgs: ['pine1', 'pine2', 'pine3'],    w: 1.05 },
-  berry: { k: 'f', name: 'Kríky s bobuľami', a: 200, imgs: ['berry1', 'berry2', 'berry3'], w: 0.95 },
-  stone: { k: 's', name: 'Kameňolom',        a: 1,   imgs: ['stone1', 'stone2', 'stone3'], w: 1.05, inf: 1 },
-  gold:  { k: 'g', name: 'Zlatá baňa',       a: 1,   imgs: ['gold1', 'gold2', 'gold3'],    w: 1.05, inf: 1 }
+  oak:   { k: 'w', name: 'Dub',              a: 400, imgs: ['oak1', 'oak2', 'oak3'],       w: 1.25, slots: 3, rate: 'tree' },
+  pine:  { k: 'w', name: 'Borovica',         a: 400, imgs: ['pine1', 'pine2', 'pine3'],    w: 1.05, slots: 3, rate: 'tree' },
+  berry: { k: 'f', name: 'Kríky s bobuľami', a: 200, imgs: ['berry1', 'berry2', 'berry3'], w: 0.95, slots: 3, rate: 'berry' },
+  stone: { k: 's', name: 'Kameňolom',        a: 1,   imgs: ['stone1', 'stone2', 'stone3'], w: 1.05, inf: 1, slots: 10, rate: 'stone' },
+  gold:  { k: 'g', name: 'Zlatá baňa',       a: 1,   imgs: ['gold1', 'gold2', 'gold3'],    w: 1.05, inf: 1, slots: 10, rate: 'gold' }
 };
-// Rýchlosť zberu (sekundy na 1 kus) a nosnosť
-const GATHER = { w: 0.8, f: 0.7, s: 1.0, g: 1.0, farm: 1.1 };
-const CARRY = 10;
+// Rýchlosť zberu ako v Age of Empires 3 (kusy za sekundu na 1 osadníka).
+// Bez nosenia – každý kus ide hneď do zásob. Kameň nie je v AoE3, má rýchlosť ako baňa.
+const GATHER = { tree: 0.5, berry: 0.67, farm: 0.67, gold: 0.6, stone: 0.6 };
+const FLOAT_N = 5;     // po koľkých kusoch vyletí „+5“ nad hlavou
 
 // Budovy. s = veľkosť v dlaždiciach, w = šírka obrázka voči základni
 const BLD = {
@@ -35,8 +37,8 @@ const BLD = {
               desc: 'Trénuje osadníkov a prijíma suroviny. +10 obyvateľov.' },
   house:    { name: 'Dom', s: 2, cost: { w: 30 }, time: 10, imgs: ['house1', 'house2'], icon: 'ic_house', pop: 5, w: 1.1,
               desc: '+5 obyvateľov.' },
-  farm:     { name: 'Farma', s: 2, cost: { w: 60 }, time: 12, imgs: ['farm'], icon: 'ic_farm', walk: true, w: 1.05,
-              desc: 'Nekonečný zdroj jedla pre 1 osadníka.' },
+  farm:     { name: 'Farma', s: 3, cost: { w: 150 }, time: 20, imgs: ['farm'], icon: 'ic_farm', walk: true, w: 1.05, slots: 5,
+              desc: 'Pšenica – nekonečný zdroj jedla pre 5 osadníkov.' },
   barracks: { name: 'Kasárne', s: 3, lock: 'v0.6', imgs: ['barracks'], w: 1.1 },
   market:   { name: 'Trh', s: 3, lock: 'v0.7', imgs: ['market'], w: 1.1 },
   tower_wood:  { name: 'Drevená veža', s: 1, lock: 'v0.8', imgs: ['tower_wood'], w: 1.3 },
@@ -47,8 +49,9 @@ const MAP_SIZES = [[64, 'Malá'], [96, 'Stredná'], [144, 'Veľká'], [216, 'Obr
 const BUILD_MENU = ['house', 'farm', 'tc', 'barracks', 'market', 'tower_wood', 'tower_stone'];
 
 // Osadník
-const VIL = { cost: { f: 50 }, time: 8, speed: 1.6, name: 'Osadník', icon: 'ic_vil' };
+const VIL = { cost: { f: 100 }, time: 25, speed: 1.6, name: 'Osadník', icon: 'ic_vil' };
 const POP_MAX = 100;
+const START_VIL = 5;  // osadníci na začiatku
 
 // Šľachtické tituly (každý I–III)
 const TITLES = ['Sedliak', 'Panoš', 'Rytier', 'Barón', 'Gróf', 'Vojvoda', 'Kráľ', 'Cisár'];

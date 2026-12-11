@@ -1,4 +1,4 @@
-// ===== Bot (počítačový súper) – zatiaľ len hospodári =====
+// ===== Bot (počítačový súper) – zatiaľ len hospodári (rešpektuje limity osadníkov na surovine) =====
 function bot(o) {
   const pl = S.pl[o], r = pl.res;
   const tc = S.blds.find(b => b.o === o && b.type === 'tc' && b.done >= 1);
@@ -11,7 +11,7 @@ function bot(o) {
   if (tc.q < 2) train(o, tc);
   if (!busy) {
     if (cap(o) - pop(o) - tc.q <= 2 && cap(o) < POP_MAX && r.w >= BLD.house.cost.w) botBuild(o, 'house', my, tc);
-    else if (!nearestNode('f', cx, cy, 12) && farms.length < my.length / 4 && r.w >= BLD.farm.cost.w) botBuild(o, 'farm', my, tc);
+    else if (!nearestFree('f', cx, cy, null, 12) && farms.length * BLD.farm.slots < my.length / 2 && r.w >= BLD.farm.cost.w) botBuild(o, 'farm', my, tc);
   }
   // rozdelenie práce
   const want = { f: 4, w: 4, g: 2, s: 1 }, cnt = { f: 0, w: 0, g: 0, s: 0 };
@@ -19,8 +19,8 @@ function bot(o) {
   for (const u of my) if (u.task === 'idle') {
     let k = 'f', bs = 1e9;
     for (const q in want) { const sc = cnt[q] / want[q]; if (sc < bs) { bs = sc; k = q; } }
-    let t = k === 'f' ? farms.find(b => b.done >= 1 && !farmTaken(b, u)) : null;
-    if (!t) t = nearestNode(k, cx, cy);
+    let t = k === 'f' ? farms.find(b => b.done >= 1 && freeSlot(b, u) >= 0) : null;
+    if (!t) t = nearestFree(k, cx, cy, u);
     if (t) { cmdTarget([u], t); u.ck = k; cnt[k]++; }
   }
 }

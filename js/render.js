@@ -117,7 +117,6 @@ function drawUnit(u, selected) {
   }
   ctx.restore();
   HIT.push({ o: u, x0: sx - 13, y0: sy - VH_PX - 4, x1: sx + 13, y1: sy + 5, unit: 1 });
-  if (selected && u.carry) bar(sx, sy - VH_PX - 9, 22, u.carry / CARRY, '#e9d9a6');
 }
 
 // ---------- celý snímok ----------
@@ -158,6 +157,10 @@ function draw() {
   for (const u of S.units) if (onScr(u.x, u.y)) list.push([u.x + u.y, 2, u]);
   list.sort((a, b) => a[0] - b[0]);
   for (const [, k, o] of list) k === 0 ? drawNode(o) : k === 1 ? drawBld(o) : drawUnit(o, selU.has(o.id));
+  // zhromaždisko vybraného centra mesta (alebo pri jeho nastavovaní)
+  const rtc = UI.rally ? BYID.get(UI.rally) : (selObj && selObj.type === 'tc' && selObj.o === 0 ? selObj : null);
+  if (rtc && rtc.rally) drawRally(rtc);
+  drawFloats();
   // stavebný ťah (duch budovy) – navrchu, aby bol vždy vidieť
   if (UI.place) drawGhost();
   // ukazovateľ cieľa príkazu
@@ -166,6 +169,31 @@ function draw() {
     ctx.strokeStyle = `rgba(255,255,255,${a})`; ctx.lineWidth = 2; ctx.beginPath();
     ctx.ellipse(isoX(p.x, p.y), isoY(p.x, p.y), 14 * (1.4 - a * .4), 7 * (1.4 - a * .4), 0, 0, 7); ctx.stroke();
   }
+}
+function rallyPoint(b) {
+  const r = b.rally; if (!r) return null;
+  if (r.id) { const t = BYID.get(r.id); if (!t) return null; const s = t.type ? BLD[t.type].s : 1; return [t.x + s / 2, t.y + s / 2]; }
+  return [r.x, r.y];
+}
+function drawRally(b) {
+  const p = rallyPoint(b); if (!p) return;
+  const s = BLD[b.type].s, ax = isoX(b.x + s / 2, b.y + s / 2), ay = isoY(b.x + s / 2, b.y + s / 2), x = isoX(p[0], p[1]), y = isoY(p[0], p[1]);
+  ctx.save(); ctx.setLineDash([6, 5]); ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(x, y); ctx.stroke(); ctx.restore();
+  flag(x - 1, y + 2, S.pl[b.o].col);
+}
+// „+5“ s ikonkou suroviny – stúpa a mizne
+function drawFloats() {
+  const now = performance.now() / 1000;
+  while (FLOATS.length && now - FLOATS[0].t > 1.2) FLOATS.shift();
+  ctx.font = 'bold 13px system-ui, sans-serif'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+  for (const f of FLOATS) {
+    const a = (now - f.t) / 1.2, x = isoX(f.x, f.y), y = isoY(f.x, f.y) - VH_PX - 6 - a * 22;
+    ctx.globalAlpha = a < .7 ? 1 : (1 - a) / .3;
+    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.strokeText('+' + f.n, x + 2, y); ctx.fillStyle = '#fff6d0'; ctx.fillText('+' + f.n, x + 2, y);
+    const im = spr(RES[f.k].icon, 14); if (im) ctx.drawImage(im, x + 3, y - 7, 14, 14);
+  }
+  ctx.globalAlpha = 1; ctx.textAlign = 'start';
 }
 function drawGhost() {
   const p = UI.place, d = BLD[p.type], ok = canPlace(p.type, p.x, p.y);

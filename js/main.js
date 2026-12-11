@@ -8,8 +8,16 @@ function loadGame() {
   try {
     const j = localStorage.getItem(SAVE_KEY); if (!j) return false;
     const s = JSON.parse(j); if (s.v !== 2) return false;
-    S = s; rebuildGrid(); UI.sel = { units: [], obj: 0 }; UI.place = null; focusHome(); return true;
+    S = s; migrate(); rebuildGrid(); if (!S.ver) { groupMines(); S.ver = 1; } UI.sel = { units: [], obj: 0 }; UI.place = null; focusHome(); return true;
   } catch (e) { return false; }
+}
+// staré uloženie (v0.4) -> v0.5a
+function migrate() {
+  if (S.ver) return;
+  for (const u of S.units) { if (u.carry) { S.pl[u.o].res[u.ck || 'f'] += u.carry; u.carry = 0; } u.gk = null; }
+  // farmy mali 2×2 a 1 osadníka – nové sú 3×3 pre 5, staré zbúrame a vrátime drevo
+  S.blds = S.blds.filter(b => { if (b.type !== 'farm') return true; S.pl[b.o].res.w += 60; return false; });
+  for (const b of S.blds) if (typeof b.rally === 'number') b.rally = { id: b.rally };
 }
 function startGame(opts) {
   newWorld(opts || {}); UI.sel = { units: [], obj: 0 }; UI.place = null;

@@ -19,6 +19,16 @@ oak1-3, pine1-3, stone1-3, gold1-3, berry1-3, grass1-4 (izometrické dlaždice),
 ## Cieľ
 Všetky funkcie Age of Empires 3 DE na mobile (nie grafika ani animácie, ale funkcie), so súčasnou grafikou. Pomaly, ale isto a poriadne.
 
+## Pravidlá hry (rozhodnuté 11. 12. 2026)
+- Základ sú **pravidlá Age of Empires 3 DE**: hospodárstvo (bez nosenia, rýchlosti zberu z AoE3), budovy, jednotky, vylepšenia, veky. Hra je vyváženejšia podľa AoE3 (osadník 100 jedla, 25 s).
+- Kombinujeme so staršou hrou (AoE2 / Stronghold), aby bola svojská:
+  - **kameň ostáva** – na stavby, predaj na trhu a hradby
+  - **železo** pribudne neskôr – na bojovníkov; bane budú rýchlejšie vyrábať rudu (železo, zlato)
+  - **farma** = pšenica, **mlyn** = chlieb (výrobný reťazec, mlyn potrebuje obrázok z Gemini)
+- **Hmla vojny**: mapa je na začiatku čierna, odkrýva sa okolo jednotiek a budov, inak zašedená (vek 1, časť C).
+- **Bot**: 5 obtiažností – najľahší, ľahký, stredný, ťažký, najťažší (ľahší = pomalší, robí menej naraz). **Tabuľka kráľovstiev** – každý bot má slovenský názov inšpirovaný civilizáciami AoE3, vek, skóre, obyvatelia (vek 1, časť E).
+- Domovské mesto a zásielky (karty) – zatiaľ nie.
+
 ## Pravidlá práce
 - Kód rozdelený na menšie súbory, opravy len v dotknutom súbore. Pred každým krokom najprv presný plán, potom kód.
 - Po každej hotovej časti test v prehliadači, commit + push na main. Michal testuje na luma214.github.io/imperium a posiela spätnú väzbu naraz v jednom zozname.
@@ -33,14 +43,14 @@ Každý vek sa **úplne dokončí** (hospodárstvo, budovy, vylepšenia, bot) a 
 - ✅ **v0.4 Oprava základu + nová mapa** – výber budovy osadníkom, stavajú len vybraní a vrátia sa k práci, mapy 64/96/144/216, strom 400 dreva, kríky 200 jedla, nekonečné lomy a bane (pri hráčovi 1 lom + 2 bane), minimapa, rýchlejšie hľadanie cesty.
 
 ### 1. Objaviteľský vek (v0.5)
-- **A – hospodárstvo** (v0.5a): spôsob zberu (AoE3 bez nosenia / AoE2 s nosením a skladmi – rozhodne Michal), „+N“ nad hlavou osadníka, limity osadníkov na surovine (farma 5, baňa 10, strom 3), zhromaždisko centra mesta.
+- ✅ **A – hospodárstvo** (v0.5a, 11. 12. 2026): zber ako v AoE3 bez nosenia (drevo 0,5/s, bobule 0,67, farma 0,67, zlato 0,6, kameň 0,6), „+5“ nad hlavou, limity (strom 3, kríky 3, farma 5, baňa a lom 10 – celá skupina 3 políčok), farma 3×3 za 150 dreva, osadník 100 jedla / 25 s, 5 osadníkov na štarte, zhromaždisko centra mesta (⚑).
 - **B – zvieratá** (v0.5b): lov jeleňov (mäso), ohrada s kravami a ovcami (vykrmovanie). Obrázky: deer_*, cow_*, sheep_*, pen, ic_pen, ic_meat.
-- **C – prieskumník a poklady** (v0.5c): prieskumník, poklady 1–4 so strážcami (vlky, medvede), jednoduchý boj, ktorý na to treba. Rozhodnúť: strážcovia napadnú každého pri poklade, alebo sa len bránia. Obrázky: exp_*, ic_exp, wolf_*, bear_*, treasure1–4.
-- **D – vylepšenia a trh** (v0.5d): vylepšenia v centre mesta, trh (výmena surovín), postup do Koloniálneho veku.
-- **E – bot** (v0.5e): bot hrá celý vek 1 (hospodárstvo, lov, ohrada, poklady, vylepšenia, postup do veku 2).
+- **C – prieskumník, poklady a hmla vojny** (v0.5c): hmla vojny, prieskumník, poklady 1–4 so strážcami (vlky, medvede), jednoduchý boj, ktorý na to treba. Rozhodnúť: strážcovia napadnú každého pri poklade, alebo sa len bránia. Obrázky: exp_*, ic_exp, wolf_*, bear_*, treasure1–4.
+- **D – vylepšenia a trh** (v0.5d): vylepšenia v centre mesta, trh (výmena surovín vrátane kameňa), mlyn (pšenica → chlieb, ak bude obrázok), postup do Koloniálneho veku.
+- **E – bot** (v0.5e): bot hrá celý vek 1 (hospodárstvo, lov, ohrada, poklady, vylepšenia, postup do veku 2), 5 obtiažností, tabuľka kráľovstiev.
 
 ### 2. Koloniálny vek (v0.6)
-Kasárne, stajne, prvé vojenské jednotky (pešiak, lukostrelec, jazdec), životy jednotiek a budov, boj (kameň–papier–nožnice), centrum mesta strieľa, zvon (osadníci do centra), drevená veža, bot útočí, výhra/prehra. Vylepšenia veku 2. Pred začatím: zoznam obrázkov + prompty pre Gemini.
+Železo (ruda z baní), kasárne, stajne, prvé vojenské jednotky (pešiak, lukostrelec, jazdec), životy jednotiek a budov, boj (kameň–papier–nožnice), centrum mesta strieľa, zvon (osadníci do centra), drevená veža, bot útočí, výhra/prehra. Vylepšenia veku 2. Pred začatím: zoznam obrázkov + prompty pre Gemini.
 
 ### 3. Pevnostný vek (v0.7)
 Pevnosť, delostrelectvo a obliehanie, kamenná veža, hradby a brána, kováč (vylepšenia útoku a obrany), silnejšie jednotky, vylepšenia veku 3, bot v pevnostnom veku.

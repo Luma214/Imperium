@@ -2,6 +2,7 @@
 let S = null;          // stav hry (ukladá sa)
 let G = [];            // mriežka: null | zdroj | budova (neukladá sa, dopočíta sa)
 let BYID = new Map();  // id -> objekt
+let GRIDV = 0;         // zvýši sa pri každej zmene mriežky (vyprázdni medzipamäť miest pri surovinách)
 
 // Izometria: bod v dlaždicových súradniciach -> obrazovka (pred kamerou)
 const isoX = (x, y) => (x - y) * TW / 2;
@@ -10,9 +11,11 @@ const unIso = (sx, sy) => ({ x: sy / TH + sx / TW, y: sy / TH - sx / TW });
 
 const inMap = (x, y) => x >= 0 && y >= 0 && x < S.mw && y < S.mh;
 const gAt = (x, y) => inMap(x, y) ? G[x + y * S.mw] : undefined;
-const walk = (x, y) => { if (!inMap(x, y)) return false; const o = G[x + y * S.mw]; return !o || !!o.walk; };
+// farma je pole – dá sa po nej chodiť
+const walk = (x, y) => { if (!inMap(x, y)) return false; const o = G[x + y * S.mw]; return !o || !!(o.type && BLD[o.type].walk); };
 
 function rebuildGrid() {
+  GRIDV++;
   G = new Array(S.mw * S.mh).fill(null);
   BYID = new Map();
   for (const n of S.nodes) { G[n.x + n.y * S.mw] = n; BYID.set(n.id, n); }
@@ -20,6 +23,7 @@ function rebuildGrid() {
   for (const u of S.units) BYID.set(u.id, u);
 }
 function stampBld(b, clear) {
+  GRIDV++;
   const s = BLD[b.type].s;
   for (let i = 0; i < s; i++) for (let j = 0; j < s; j++) G[b.x + i + (b.y + j) * S.mw] = clear ? null : b;
 }
@@ -28,13 +32,13 @@ function stampBld(b, clear) {
 function addNode(t, x, y) {
   if (!inMap(x, y) || G[x + y * S.mw]) return null;
   const d = NODE[t], n = { id: S.id++, t, v: RI(0, d.imgs.length - 1), x, y, a: d.a, max: d.a };
-  S.nodes.push(n); G[x + y * S.mw] = n; BYID.set(n.id, n);
+  S.nodes.push(n); G[x + y * S.mw] = n; BYID.set(n.id, n); GRIDV++;
   return n;
 }
 function removeNode(n) {
   const i = S.nodes.indexOf(n); if (i >= 0) S.nodes.splice(i, 1);
   if (G[n.x + n.y * S.mw] === n) G[n.x + n.y * S.mw] = null;
-  BYID.delete(n.id);
+  BYID.delete(n.id); GRIDV++;
 }
 function canPlace(type, x, y) {
   const s = BLD[type].s;
@@ -67,7 +71,7 @@ function addUnit(o, x, y) {
 
 // najbližšie voľné políčko (špirála)
 function nearFree(x, y, maxR = 12) {
-  if (walk(x, y) && !(G[x + y * S.mw] && G[x + y * S.mw].walk)) return [x, y];
+  if (walk(x, y) && !G[x + y * S.mw]) return [x, y];
   for (let r = 1; r <= maxR; r++)
     for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) {
       if (Math.max(Math.abs(i), Math.abs(j)) !== r) continue;
@@ -91,7 +95,7 @@ function forest(x, y, n, r) {
 function newWorld(opts) {
   const mw = opts.size || 96, mh = mw, players = opts.players || 2;
   S = {
-    v: 2, id: 1, mw, mh, mode: opts.mode || 'dobyvatel', time: 0,
+    v: 2, ver: 1, id: 1, mw, mh, mode: opts.mode || 'dobyvatel', time: 0,
     nodes: [], blds: [], units: [], ground: [],
     pl: [], stats: { gathered: { f: 0, w: 0, s: 0, g: 0 }, built: 0, trained: 0 }
   };
@@ -111,7 +115,7 @@ function newWorld(opts) {
   bases.forEach(([x, y], o) => {
     S.pl.push({ col: PCOL[o], name: PNAME[o], bot: o > 0, res: { f: 200, w: 200, s: 100, g: 100 } });
     addBld(o, 'tc', x, y, true);
-    for (let i = 0; i < 3; i++) addUnit(o, x + 1 + i * .7, y + 3.6);
+    for (let i = 0; i < START_VIL; i++) addUnit(o, x + .4 + (i % 3) * .9, y + 3.5 + Math.floor(i / 3) * .8);
   });
   // pri každej základni rovnaké suroviny (smerom do stredu mapy): kríky, 2 lesíky, 1 kameňolom, 2 zlaté bane
   bases.forEach(([x, y]) => {
@@ -141,11 +145,61 @@ function newWorld(opts) {
   }
 }
 // baňa / lom = 3 políčka vedľa seba, nikdy sa neminú
+// všetky 3 políčka majú spoločné číslo skupiny „g“ – limit 10 osadníkov platí pre celú baňu
 function mine(t, x, y) {
   const spots = [[0, 0], [1, 0], [0, 1], [1, 1], [-1, 0], [0, -1]];
-  let made = 0;
-  for (const [i, j] of spots) if (made < 3 && addNode(t, x + i, y + j)) made++;
+  let made = 0, gid = 0;
+  for (const [i, j] of spots) if (made < 3) { const n = addNode(t, x + i, y + j); if (n) { made++; if (!gid) gid = n.id; n.g = gid; } }
   return made > 0;
+}
+// staré uloženie (v0.4): spojí susedné políčka baní a lomov do skupín
+function groupMines() {
+  const at = new Map(); for (const n of S.nodes) if (NODE[n.t].inf) at.set(n.x + ',' + n.y, n);
+  for (const n of S.nodes) if (NODE[n.t].inf && !n.g) {
+    const st = [n]; n.g = n.id;
+    while (st.length) {
+      const c = st.pop();
+      for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+        const m = at.get((c.x + i) + ',' + (c.y + j)); if (m && m.t === n.t && !m.g) { m.g = n.g; st.push(m); }
+      }
+    }
+  }
+}
+
+// ---------- miesta pri surovine (aby sa osadníci neprekrývali) ----------
+const gkey = t => t.t ? (t.g || t.id) : t.id;                          // skupina (baňa = 3 políčka)
+const slotsOf = t => t.t ? NODE[t.t].slots : BLD[t.type].slots || 1;
+const groupTiles = t => t.g ? S.nodes.filter(n => n.g === t.g) : [t];
+// zoznam bodov, kde môžu osadníci stáť pri surovine / na farme
+const SPOTC = new Map();
+function slotSpots(t) {
+  const k = gkey(t), c = SPOTC.get(k);
+  if (c && c.v === GRIDV) return c.s;
+  const s = calcSpots(t); SPOTC.set(k, { v: GRIDV, s });
+  if (SPOTC.size > 3000) SPOTC.clear();
+  return s;
+}
+function calcSpots(t) {
+  if (!t.t) {   // farma: body vnútri poľa
+    const s = BLD[t.type].s, P = [[.5, .5], [.8, .25], [.2, .8], [.25, .25], [.8, .78], [.5, .2], [.5, .82], [.2, .5], [.82, .5], [.5, .5]];
+    return P.slice(0, slotsOf(t)).map(([a, b]) => [t.x + a * s, t.y + b * s]);
+  }
+  const tiles = groupTiles(t), mine = new Set(tiles.map(n => n.x + ',' + n.y)), seen = new Set(), out = [];
+  for (const n of tiles) for (const [i, j] of [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) {
+    const x = n.x + i, y = n.y + j, k = x + ',' + y;
+    if (mine.has(k) || seen.has(k) || !walk(x, y)) continue;
+    seen.add(k);
+    // bod bližšie k surovine, nech osadník „stojí pri nej“
+    out.push([x + .5 - i * .18, y + .5 - j * .18, n]);
+  }
+  if (!out.length) return [];
+  // ak je voľných políčok menej ako miest, na jednom políčku stoja dvaja vedľa seba
+  const res = [], need = slotsOf(t);
+  for (let k = 0; k < need; k++) {
+    const p = out[k % out.length], r = Math.floor(k / out.length);
+    res.push(r ? [p[0] + (r % 2 ? .22 : -.22), p[1] + (r % 2 ? -.12 : .12), p[2]] : p);
+  }
+  return res;
 }
 
 // ---------- hľadanie cesty (A*, 8 smerov, bez rezania rohov) ----------

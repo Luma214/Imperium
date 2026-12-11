@@ -2,7 +2,7 @@
 const $ = id => document.getElementById(id);
 let SET = { grid: false, speed: 1 };              // nastavenia (menu.js ich načíta)
 const PROFILE_NAME = () => (window.PROF && PROF.name) || 'Panovník';
-const UI = { sel: { units: [], obj: 0 }, place: null, ping: null, sig: '', lastTap: 0 };
+const UI = { sel: { units: [], obj: 0 }, place: null, ping: null, sig: '', lastTap: 0, rally: 0 };
 
 let msgT;
 function msg(t) { const m = $('msg'); m.textContent = t; m.style.opacity = 1; clearTimeout(msgT); msgT = setTimeout(() => m.style.opacity = 0, 2000); }
@@ -20,6 +20,7 @@ function onTap(sx, sy) {
   if (window.PAUSED) return;
   if (UI.place) { const pv = placeView(); cam.x += (sx - pv.x) / cam.z; cam.y += (sy - pv.y) / cam.z; clampCam(); return; }
   const o = hitTest(sx, sy), us = selUnits(), now = performance.now();
+  if (UI.rally) { setRally(o, sx, sy); return; }
   if (o && o.task !== undefined) {                       // osadník
     if (o.o === 0) {
       if (UI.sel.units.length === 1 && UI.sel.units[0] === o.id && now - UI.lastTap < 450) {
@@ -32,18 +33,28 @@ function onTap(sx, sy) {
   }
   if (us.length) {
     // vlastná budova: pošleme ich tam len keď je čo robiť (stavať, farma, odniesť suroviny), inak ju vyberieme
-    const own = o && o.type && o.o === 0 && (o.done < 1 || o.type === 'farm' || (BLD[o.type].drop && us.some(u => u.carry)));
+    const own = o && o.type && o.o === 0 && (o.done < 1 || o.type === 'farm');
     if (o && (o.t || own)) {
       cmdTarget(us, o); setPing(o.x + (o.type ? BLD[o.type].s / 2 : .5), o.y + (o.type ? BLD[o.type].s / 2 : .5));
       if (o.t) msg('Zbierajú: ' + RES[NODE[o.t].k].name);
       else if (o.done < 1) msg('Idú stavať: ' + BLD[o.type].name);
-      else if (o.type === 'farm') msg('Idú obrábať farmu');
-      else msg('Nesú suroviny do: ' + BLD[o.type].name);
+      else msg('Idú obrábať farmu');
       return;
     }
     if (!o) { const w = toWorld(sx, sy); cmdMove(us, w.x, w.y); setPing(w.x, w.y); return; }
   }
   selectObj(o);
+}
+// zhromaždisko centra mesta
+function setRally(o, sx, sy) {
+  const tc = BYID.get(UI.rally); UI.rally = 0; UI.sig = '';
+  if (!tc) return;
+  if (o === tc) { tc.rally = null; msg('Zhromaždisko zrušené'); return; }
+  if (o && o.t) { tc.rally = { id: o.id }; msg('Noví osadníci budú zbierať: ' + RES[NODE[o.t].k].name); }
+  else if (o && o.type === 'farm' && o.o === 0) { tc.rally = { id: o.id }; msg('Noví osadníci pôjdu na farmu'); }
+  else { const w = toWorld(sx, sy); tc.rally = { x: CL(w.x, .5, S.mw - .5), y: CL(w.y, .5, S.mh - .5) }; msg('Noví osadníci pôjdu sem'); }
+  const p = rallyPoint(tc); if (p) setPing(p[0], p[1]);
+  selectObj(tc);
 }
 function setPing(x, y) { UI.ping = { x, y, t: performance.now() / 1000 }; }
 function onScreen(x, y) { const [a, b] = toScreen(x, y); return a > 0 && a < VW && b > 0 && b < VH; }
@@ -104,6 +115,7 @@ function drawTop() {
 // ---------- panel výberu ----------
 function panelState() {
   if (UI.place) return { k: 'place' };
+  if (UI.rally) return { k: 'rally' };
   const us = selUnits();
   UI.sel.units = us.map(u => u.id);
   if (us.length) return { k: 'units', us };
@@ -133,11 +145,14 @@ function drawPanel() {
     const d = BLD[UI.place.type], ok = canPlace(UI.place.type, UI.place.x, UI.place.y);
     info = `<img class="por" src="assets/${bldIcon(UI.place.type)}.png"><div class="pt"><b>${d.name}</b><small>${costHtml(d.cost)} · ${ok ? 'Miesto je voľné' : '<span class=no>Tu sa nedá stavať</span>'}</small></div>`;
     acts = [['ok', '✓', 'Postaviť', ''], ['cancel', '✕', 'Zrušiť', '']];
+  } else if (st.k === 'rally') {
+    info = `<img class="por" src="assets/ic_tc.png"><div class="pt"><b>Zhromaždisko</b><small>Ťukni na surovinu, farmu alebo miesto na zemi. Ťuknutie na centrum ho zruší.</small></div>`;
+    acts = [['rallyx', '✕', 'Zrušiť', '']];
   } else if (st.k === 'units') {
     const us = st.us;
     if (us.length === 1) {
       const u = us[0], b = u.task === 'build' ? BYID.get(u.tgt) : null;
-      info = `<img class="por" src="assets/ic_vil.png"><div class="pt"><b>${VIL.name}</b><small>${taskTxt(u)}${u.carry ? ` · nesie ${u.carry}/${CARRY} ${RES[u.ck].name}` : ''}</small>${b ? barHtml(b.done) : u.carry ? barHtml(u.carry / CARRY, '#e9d9a6') : ''}</div>`;
+      info = `<img class="por" src="assets/ic_vil.png"><div class="pt"><b>${VIL.name}</b><small>${taskTxt(u)}</small>${b ? barHtml(b.done) : ''}</div>`;
     } else {
       const c = {}; for (const u of us) { const t = taskTxt(u); c[t] = (c[t] || 0) + 1; }
       info = `<img class="por" src="assets/ic_vil.png"><div class="pt"><b>Osadníci ×${us.length}</b><small>${Object.keys(c).map(k => k + ' ' + c[k]).join(' · ')}</small></div>`;
@@ -146,10 +161,10 @@ function drawPanel() {
     acts.push(['stop', '✋', 'Zastaviť', ''], ['desel', '✕', 'Zrušiť výber', '']);
     sig += acts.map(a => a[4]).join();
   } else if (st.k === 'node') {
-    const n = st.o, k = NODE[n.t].k;
+    const n = st.o, k = NODE[n.t].k, wk = `Zberači ${workers(n).length}/${NODE[n.t].slots}`;
     info = NODE[n.t].inf
-      ? `<img class="por" src="assets/${NODE[n.t].imgs[n.v % 3]}.png"><div class="pt"><b>${nodeName(n)}</b><small>${RES[k].name} · nikdy sa neminie</small></div>`
-      : `<img class="por" src="assets/${NODE[n.t].imgs[n.v % 3]}.png"><div class="pt"><b>${nodeName(n)}</b><small>${RES[k].name} ${n.a}/${n.max}</small>${barHtml(n.a / n.max, '#c9a35a')}</div>`;
+      ? `<img class="por" src="assets/${NODE[n.t].imgs[n.v % 3]}.png"><div class="pt"><b>${nodeName(n)}</b><small>${RES[k].name} · nikdy sa neminie · ${wk}</small></div>`
+      : `<img class="por" src="assets/${NODE[n.t].imgs[n.v % 3]}.png"><div class="pt"><b>${nodeName(n)}</b><small>${RES[k].name} ${n.a}/${n.max} · ${wk}</small>${barHtml(n.a / n.max, '#c9a35a')}</div>`;
   } else if (st.k === 'enemyUnit') {
     info = `<img class="por" src="assets/ic_vil.png"><div class="pt"><b>${VIL.name}</b><small>${S.pl[st.o.o].name}</small></div>`;
   } else {
@@ -159,8 +174,9 @@ function drawPanel() {
     else if (b.type === 'tc') {
       sub = `Obyvatelia ${pop(b.o)}/${cap(b.o)}` + (b.q ? ` · v rade ${b.q}` + (b.wait ? ' · <span class=no>málo miesta!</span>' : '') : '');
       if (b.q) extra = barHtml(b.qt / VIL.time, '#7fd35a');
-      if (mine) acts = [['train', icon('ic_vil'), 'Osadník', costHtml(VIL.cost), canPay(0, VIL.cost) ? '' : 'poor']].concat(b.q ? [['untrain', '✕', 'Zrušiť', 'posledného']] : []);
-    } else if (b.type === 'farm') sub = (farmTaken(b) ? 'Obrába ju osadník' : 'Nikto ju neobrába') + ' · ' + d.desc;
+      if (mine) acts = [['train', icon('ic_vil'), 'Osadník', costHtml(VIL.cost), canPay(0, VIL.cost) ? '' : 'poor']].concat(b.q ? [['untrain', '✕', 'Zrušiť', 'posledného']] : [])
+        .concat([['rally', '⚑', 'Zhromaždisko', b.rally ? 'zmeniť' : 'nastaviť']]);
+    } else if (b.type === 'farm') sub = `Obrábajú ${workers(b).length}/${d.slots} · ` + d.desc;
     info = `<img class="por" src="assets/${bldIcon(b.type)}.png"><div class="pt"><b>${d.name}</b><small>${sub}</small>${extra}</div>`;
     sig += b.done >= 1 ? 'd' : 'u'; sig += acts.map(a => a[0] + a[4]).join();
   }
@@ -181,6 +197,8 @@ $('pact').addEventListener('click', e => {
   if (a.startsWith('b:')) startPlace(a.slice(2));
   else if (a === 'ok') confirmPlace();
   else if (a === 'cancel') UI.place = null;
+  else if (a === 'rally') { if (o) { UI.rally = o.id; msg('Ťukni, kam pôjdu noví osadníci'); } }
+  else if (a === 'rallyx') UI.rally = 0;
   else if (a === 'stop') us.forEach(setIdle);
   else if (a === 'desel') selectObj(null);
   else if (a === 'train') { const r = train(0, o); msg(r || 'Osadník sa pripravuje'); }
