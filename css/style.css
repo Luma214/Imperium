@@ -1,6 +1,6 @@
 /* ===== Imperium: Zrod Ríše – vzhľad ===== */
 :root { --wood: #3a2817; --wood2: #5a3d22; --gold: #d9b45a; --parch: #efe2c0; --ink: #f3ead2; }
-html, body { margin: 0; height: 100%; overflow: hidden; background: #1d2b14; font-family: Georgia, 'Times New Roman', serif; color: var(--ink);
+html, body { margin: 0; height: 100%; overflow: hidden; background: #24180c; overscroll-behavior: none; font-family: Georgia, 'Times New Roman', serif; color: var(--ink);
   -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
 canvas { display: block; touch-action: none; }
 button { font-family: inherit; color: inherit; }
@@ -27,6 +27,8 @@ img.ri { width: 14px; height: 14px; border-radius: 2px; vertical-align: -2px; ma
 /* panel výberu dole */
 #panel { position: fixed; left: 0; right: 0; bottom: 0; background: linear-gradient(#3a2817f2, #24180cf5); border-top: 2px solid #8a6a3a;
   padding: 6px calc(env(safe-area-inset-right) + 8px) calc(env(safe-area-inset-bottom) + 6px) calc(env(safe-area-inset-left) + 8px); display: flex; flex-direction: column; gap: 6px; }
+/* panel pokračuje aj pod okraj obrazovky – v Safari pod ním nezostane žiadny pás */
+#panel::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 400px; background: #24180c; pointer-events: none; }
 #pinfo { display: flex; gap: 8px; align-items: center; min-height: 50px; }
 img.por { width: 50px; height: 50px; object-fit: contain; border: 2px solid #8a6a3a; border-radius: 6px; background: #00000055; flex: 0 0 auto; }
 .pt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
