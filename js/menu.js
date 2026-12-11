@@ -4,12 +4,12 @@ let menuOpts = { size: 96 };
 
 function showMenu(screen) {
   window.PAUSED = true; UI.place = null; save(); saveProf();
-  M.hidden = false; $('top').style.visibility = $('panel').style.visibility = $('zoom').style.visibility = 'hidden';
+  M.hidden = false; $('top').style.visibility = $('panel').style.visibility = $('zoom').style.visibility = $('mini').style.visibility = 'hidden';
   renderMenu(screen || 'main');
 }
 function hideMenu() {
   M.hidden = true; window.PAUSED = false; last = performance.now();
-  $('top').style.visibility = $('panel').style.visibility = $('zoom').style.visibility = '';
+  $('top').style.visibility = $('panel').style.visibility = $('zoom').style.visibility = $('mini').style.visibility = '';
   UI.sig = '';
 }
 const fmtTime = s => { s = Math.floor(s); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return h ? h + ' h ' + m + ' min' : m + ' min'; };

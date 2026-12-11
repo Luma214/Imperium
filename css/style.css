@@ -17,6 +17,9 @@ img.ri { width: 14px; height: 14px; border-radius: 2px; vertical-align: -2px; ma
 #msg { position: fixed; left: 50%; transform: translateX(-50%); top: calc(env(safe-area-inset-top) + 52px); background: rgba(20, 12, 4, .8); border: 1px solid #8a6a3a;
   padding: 7px 14px; border-radius: 12px; font-size: 14px; opacity: 0; transition: opacity .3s; pointer-events: none; max-width: 90vw; text-align: center; z-index: 5; }
 
+/* minimapa (vpravo hore) */
+#mini { position: fixed; right: calc(env(safe-area-inset-right) + 6px); top: 60px; z-index: 4; touch-action: none; filter: drop-shadow(0 2px 4px #000c); }
+
 /* tlačidlá priblíženia (vpravo) */
 #zoom { position: fixed; right: calc(env(safe-area-inset-right) + 8px); top: 50%; transform: translateY(-60%); display: flex; flex-direction: column; gap: 8px; z-index: 4; }
 #zoom button { width: 46px; height: 46px; border-radius: 50%; background: rgba(58, 40, 23, .82); border: 2px solid #a7804f; font-size: 26px; font-weight: bold; line-height: 1;

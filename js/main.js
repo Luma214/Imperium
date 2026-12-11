@@ -22,7 +22,7 @@ function focusHome() {
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
 
-let last = performance.now(), botT = 0, saveT = 0, uiT = 0;
+let last = performance.now(), mmT = 0, botT = 0, saveT = 0, uiT = 0;
 function step(dt) {
   S.time += dt;
   for (const u of S.units) upUnit(u, dt);
@@ -41,11 +41,12 @@ function loop(now) {
   camStep(fd);
   updatePlace();
   draw();
+  if (S && (mmT += fd) > .07) { mmT = 0; drawMini(); }
   requestAnimationFrame(loop);
 }
 
 loadAssets(() => {
-  $('loading').style.display = 'none';
+  $('loading').style.display = 'none'; mmResize();
   if (window.showMenu) showMenu();
   else { if (!loadGame()) startGame({}); }
   requestAnimationFrame(loop);
