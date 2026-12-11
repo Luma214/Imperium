@@ -140,6 +140,17 @@ function drawExp(u, selected) {
   HIT.push({ o: u, x0: sx - 14, y0: sy - EXP.h - 4, x1: sx + 14, y1: sy + 5, unit: 1 });
   if (selected || u.hp < EXP.hp) bar(sx, sy - EXP.h - 12, 26, u.hp / EXP.hp, '#7fd35a');
 }
+// padlá jednotka – leží CORPSE sekúnd, na konci pomaly zmizne
+const DEAD_W = { vil: 52 };   // šírka ležiaceho tela v bodoch (osadník stojaci má 40 na výšku)
+function drawCorpse(c) {
+  const base = IMG[c.k + '_dead']; if (!base) return;
+  const w = DEAD_W[c.k] || 44, im = c.k === 'vil' ? vilSpr('dead', c.o, w) : spr(c.k + '_dead', w); if (!im) return;
+  const sx = isoX(c.x, c.y), sy = isoY(c.x, c.y) + 3, left = CORPSE - (S.time - c.t);
+  ctx.globalAlpha = CL(left / 4, 0, 1);
+  ctx.save(); ctx.translate(sx, sy); ctx.scale(c.dir < 0 ? -1 : 1, 1);
+  ctx.drawImage(im, -im.dw / 2, -im.dh, im.dw, im.dh); ctx.restore();
+  ctx.globalAlpha = 1;
+}
 // poklad
 function drawTreasure(t, selected) {
   const sx = isoX(t.x, t.y), sy = isoY(t.x, t.y) + 6, im = spr('treasure' + t.v, 58); if (!im) return;
@@ -225,9 +236,10 @@ function draw() {
   for (const u of S.units) if (onScr(u.x, u.y) && !u.down && (u.o === 0 || visible(u.x, u.y))) list.push([u.x + u.y, 2, u]);
   for (const a of S.anim) if (onScr(a.x, a.y) && (a.o === 0 || visible(a.x, a.y))) list.push([a.x + a.y - (a.dead ? .3 : 0), 3, a]);
   for (const t of S.tr) if (onScr(t.x, t.y) && seen(t.x, t.y)) list.push([t.x + t.y - .2, 4, t]);
+  if (S.dead) for (const c of S.dead) if (onScr(c.x, c.y) && (c.o === 0 || visible(c.x, c.y))) list.push([c.x + c.y - .4, 5, c]);
   list.sort((a, b) => a[0] - b[0]);
   const selId = UI.sel.obj;
-  for (const [, k, o] of list) k === 0 ? drawNode(o) : k === 1 ? drawBld(o) : k === 2 ? drawUnit(o, selU.has(o.id)) : k === 3 ? drawAnimal(o, o.id === selId) : drawTreasure(o, o.id === selId);
+  for (const [, k, o] of list) k === 0 ? drawNode(o) : k === 1 ? drawBld(o) : k === 2 ? drawUnit(o, selU.has(o.id)) : k === 3 ? drawAnimal(o, o.id === selId) : k === 4 ? drawTreasure(o, o.id === selId) : drawCorpse(o);
   drawFog();
   // zhromaždisko vybraného centra mesta (alebo pri jeho nastavovaní)
   const rtc = UI.rally ? BYID.get(UI.rally) : (selObj && selObj.type === 'tc' && selObj.o === 0 ? selObj : null);

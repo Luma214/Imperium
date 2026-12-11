@@ -55,10 +55,13 @@ function vilSpr(pose, owner, w) {
   x.drawImage(base, 0, 0);
   try {
     const d = x.getImageData(0, 0, c.width, c.height), p = d.data, col = hexRgb(PCOL[owner] || '#ffffff');
-    const y0 = Math.floor(c.height * 0.19), y1 = Math.floor(c.height * 0.64);
+    // ležiaci osadník (dead) má tuniku po celej výške obrázka
+    const y0 = pose === 'dead' ? 0 : Math.floor(c.height * 0.19), y1 = pose === 'dead' ? c.height : Math.floor(c.height * 0.64);
     // pri nosení je vrece hore vľavo – to neprefarbujeme
     const sackX = pose === 'carry' ? c.width * 0.55 : -1, sackY = c.height * 0.36;
-    for (let yy = y0; yy < y1; yy++) for (let xx = 0; xx < c.width; xx++) {
+    // ležiaci: hlava vľavo, nohavice vpravo – prefarbí sa len trup
+    const x0 = pose === 'dead' ? Math.floor(c.width * 0.12) : 0, x1 = pose === 'dead' ? Math.floor(c.width * 0.56) : c.width;
+    for (let yy = y0; yy < y1; yy++) for (let xx = x0; xx < x1; xx++) {
       if (pose === 'carry' && xx < sackX && yy < sackY) continue;
       const i = (yy * c.width + xx) * 4, r = p[i], g = p[i + 1], b = p[i + 2];
       if (p[i + 3] < 40) continue;

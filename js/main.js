@@ -17,6 +17,17 @@ function loadGame() {
       S.pl.forEach((p, o) => { p.res.p = p.res.p || 0; p.got = p.got || 0; if (o && PNAME.includes(p.name)) p.name = names[o - 1]; if (o && p.diff == null) p.diff = 1; });
       S.stats.gathered.p = S.stats.gathered.p || 0; S.ver = 4;
     }
+    if (S.ver < 5) {   // v0.6a: železo – nová surovina a železné bane (pri každom centre 1 + pár po mape)
+      S.pl.forEach(p => { p.res.i = p.res.i || 0; if (p.mkt) p.mkt.i = p.mkt.i || 100; });
+      S.dead = []; S.stats.gathered.i = 0;
+      const bs = S.blds.filter(b => b.type === 'tc').sort((a, b) => a.o - b.o).slice(0, S.pl.length);
+      bs.forEach(b => ironNear(b.x, b.y));
+      for (let i = 0, k = 0; i < S.pl.length && k < 300; k++) {
+        const x = RI(8, S.mw - 9), y = RI(8, S.mh - 9);
+        if (bs.every(b => D(x, y, b.x + 1, b.y + 1) > 22) && S.nodes.every(n => !NODE[n.t].inf || D(n.x, n.y, x, y) > 14) && mine('iron', x, y)) i++;
+      }
+      S.ver = 5;
+    }
     fogInit(); UI.sel = { units: [], obj: 0 }; UI.place = null; focusHome(); return true;
   } catch (e) { return false; }
 }
@@ -43,6 +54,7 @@ let fogT = 0, last = performance.now(), mmT = 0, saveT = 0, uiT = 0;
 function step(dt) {
   S.time += dt;
   for (const u of S.units) upUnit(u, dt);
+  if (S.dead && S.dead.length && S.time - S.dead[0].t > CORPSE) S.dead = S.dead.filter(c => S.time - c.t <= CORPSE);
   spread(dt); upBlds(dt); upPens(dt); upAnimals(dt); upTech(dt); upMills(dt);
   if ((fogT += dt) > .25) { fogT = 0; fogUpdate(); }
   // každý bot rozmýšľa tak často, ako mu dovolí obtiažnosť

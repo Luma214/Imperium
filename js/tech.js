@@ -1,5 +1,5 @@
 // ===== Vylepšenia, trh, postup do vekov =====
-const plOf = o => { const p = S.pl[o]; if (!p.tech) p.tech = {}; if (!p.mkt) p.mkt = { f: 100, w: 100, s: 100 }; if (!p.age) p.age = 1; return p; };
+const plOf = o => { const p = S.pl[o]; if (!p.tech) p.tech = {}; if (!p.mkt) p.mkt = { f: 100, w: 100, s: 100, i: 100 }; if (p.mkt.i == null) p.mkt.i = 100; if (p.res.i == null) p.res.i = 0; if (!p.age) p.age = 1; return p; };
 // násobok rýchlosti zberu podľa vylepšení
 function gMul(o, rate) { const t = plOf(o).tech; let m = 1; for (const id in t) if (t[id] === 1 && TECH[id].eff[rate]) m += TECH[id].eff[rate]; return m; }
 const techDone = (o, id) => plOf(o).tech[id] === 1;

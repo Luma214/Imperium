@@ -1,5 +1,5 @@
 // ===== Imperium: Zrod Ríše – dáta hry (ceny, budovy, suroviny, tituly) =====
-const VERZIA = '0.5f';
+const VERZIA = '0.6a';
 
 // Izometrická dlaždica 2:1
 const TW = 64, TH = 32;
@@ -30,7 +30,8 @@ const RES = {
   w: { name: 'drevo', icon: 'ic_wood' },
   s: { name: 'kameň', icon: 'ic_stone' },
   g: { name: 'zlato', icon: 'ic_gold' },
-  p: { name: 'pšenica', icon: 'ic_farm' }    // z farmy, mlyn ju melie na chlieb (jedlo)
+  p: { name: 'pšenica', icon: 'ic_farm' },   // z farmy, mlyn ju melie na chlieb (jedlo)
+  i: { name: 'železo', icon: 'ic_iron' }     // v0.6: zo železnej bane, na vojsko
 };
 
 // Prírodné zdroje na mape
@@ -41,11 +42,13 @@ const NODE = {
   pine:  { k: 'w', name: 'Borovica',         a: 400, imgs: ['pine1', 'pine2', 'pine3'],    w: 1.05, slots: 3, rate: 'tree' },
   berry: { k: 'f', name: 'Kríky s bobuľami', a: 200, imgs: ['berry1', 'berry2', 'berry3'], w: 0.95, slots: 3, rate: 'berry' },
   stone: { k: 's', name: 'Kameňolom',        a: 1,   imgs: ['stone1', 'stone2', 'stone3'], w: 1.05, inf: 1, slots: 10, rate: 'stone' },
-  gold:  { k: 'g', name: 'Zlatá baňa',       a: 1,   imgs: ['gold1', 'gold2', 'gold3'],    w: 1.05, inf: 1, slots: 10, rate: 'gold' }
+  gold:  { k: 'g', name: 'Zlatá baňa',       a: 1,   imgs: ['gold1', 'gold2', 'gold3'],    w: 1.05, inf: 1, slots: 10, rate: 'gold' },
+  iron:  { k: 'i', name: 'Železná baňa',     a: 1,   imgs: ['iron1', 'iron2', 'iron3'],    w: 1.05, inf: 1, slots: 10, rate: 'iron' }
 };
 // Rýchlosť zberu ako v Age of Empires 3 (kusy za sekundu na 1 osadníka).
 // Bez nosenia – každý kus ide hneď do zásob. Kameň nie je v AoE3, má rýchlosť ako baňa.
-const GATHER = { tree: 0.5, berry: 0.67, farm: 0.67, gold: 0.6, stone: 0.6, hunt: 0.84, herd: 2.0 };
+// Železo (v0.6) má rýchlosť ako zlato.
+const GATHER = { tree: 0.5, berry: 0.67, farm: 0.67, gold: 0.6, stone: 0.6, iron: 0.6, hunt: 0.84, herd: 2.0 };
 const FLOAT_N = 5;     // po koľkých kusoch vyletí „+5“ nad hlavou
 
 // Budovy. s = veľkosť v dlaždiciach, w = šírka obrázka voči základni
@@ -60,15 +63,17 @@ const BLD = {
               desc: 'Melie pšenicu z fariem na chlieb (jedlo) – 3 za sekundu.' },
   pen:      { name: 'Ohrada', s: 3, cost: { w: 200 }, time: 30, imgs: ['pen'], icon: 'ic_pen', w: 1.05, fatten: 10,
               desc: 'Trénuje ovce a kravy. Pri ohrade priberajú rýchlejšie (naraz 10 zvierat).' },
-  barracks: { name: 'Kasárne', s: 3, lock: 'v0.6', imgs: ['barracks'], w: 1.1 },
+  // age = od ktorého veku sa dá stavať, lock = príde v ďalšej časti
+  barracks: { name: 'Kasárne', s: 3, age: 2, lock: 'v0.6b', imgs: ['barracks'], w: 1.1 },
+  stable:   { name: 'Stajne', s: 3, age: 2, lock: 'v0.6b', imgs: ['stable'], w: 1.1 },
   market:   { name: 'Trh', s: 3, cost: { w: 350 }, time: 45, imgs: ['market'], icon: 'market', w: 1.1,
               desc: 'Výmena surovín za zlato a hospodárske vylepšenia.' },
-  tower_wood:  { name: 'Drevená veža', s: 1, lock: 'v0.8', imgs: ['tower_wood'], w: 1.3 },
+  tower_wood:  { name: 'Drevená veža', s: 1, age: 2, lock: 'v0.6d', imgs: ['tower_wood'], w: 1.3 },
   tower_stone: { name: 'Kamenná veža', s: 2, lock: 'v0.8', imgs: ['tower_stone'], w: 0.8 }
 };
 // Veľkosti mapy (dlaždice na stranu)
 const MAP_SIZES = [[64, 'Malá'], [96, 'Stredná'], [144, 'Veľká'], [216, 'Obrovská']];
-const BUILD_MENU = ['house', 'farm', 'mill', 'pen', 'market', 'tc', 'barracks', 'tower_wood', 'tower_stone'];
+const BUILD_MENU = ['house', 'farm', 'mill', 'pen', 'market', 'tc', 'barracks', 'stable', 'tower_wood', 'tower_stone'];
 
 // Zvieratá. h = výška obrázka v bodoch, food = jedlo (pri domácich na začiatku), max = po vykŕmení
 // fat = priberanie za sekundu (pri ohrade ×5), slots = koľko osadníkov naraz spracúva zabité zviera
@@ -120,6 +125,8 @@ const xpNeed = l => 100 + 60 * l;            // XP potrebné z úrovne l na l+1
 const titleOf = l => TITLES[Math.min(TITLES.length - 1, Math.floor(l / 3))] + ' ' + ['I', 'II', 'III'][l % 3];
 
 // XP za činy
+const CORPSE = 30;   // padlý osadník leží 30 s (posledné 4 s mizne)
+
 const XP = { res: 0.1, build: 10, vil: 5, win: 200, treasure: 25, guard: 5 };
 
 // Zoznam všetkých obrázkov v assets/
@@ -133,7 +140,11 @@ const ASSETS = [
   'pen', 'ic_pen', 'ic_meat',
   'wolf_stand', 'wolf_walk', 'wolf_attack', 'wolf_dead', 'bear_stand', 'bear_walk', 'bear_attack', 'bear_dead',
   'exp_stand', 'exp_walk', 'exp_attack', 'ic_exp', 'treasure1', 'treasure2', 'treasure3', 'treasure4',
-  'mill', 'ic_mill'
+  'mill', 'ic_mill',
+  // v0.6 Koloniálny vek
+  'stable', 'iron1', 'iron2', 'iron3', 'ic_iron', 'ic_pike', 'ic_archer', 'ic_cav', 'ic_bell', 'vil_dead',
+  'pike_stand', 'pike_walk', 'pike_attack', 'pike_dead', 'archer_stand', 'archer_walk', 'archer_attack', 'archer_dead',
+  'cav_stand', 'cav_walk', 'cav_attack', 'cav_dead'
 ];
 
 // pomocné funkcie

@@ -29,8 +29,8 @@ function bot(o) {
 
   // ---- 3. rozdelenie práce podľa fázy ----
   const ready = pl.age === 1 && n >= df.ageVil && S.time >= df.ageMin * 60;   // čas na Koloniálny vek
-  const want = shares(n, r, df, farms, mills, ready);
-  const cnt = { f: 0, w: 0, g: 0, s: 0 }, by = { f: [], w: [], g: [], s: [] };
+  const want = shares(n, r, df, farms, mills, ready, pl.age);
+  const cnt = { f: 0, w: 0, g: 0, s: 0, i: 0 }, by = { f: [], w: [], g: [], s: [], i: [] };
   for (const u of my) if (u.task === 'gather' && cnt[u.ck] != null) { cnt[u.ck]++; by[u.ck].push(u); }
 
   // ---- 4. stavby (dom má prednosť a môže sa stavať popri inej stavbe) ----
@@ -68,7 +68,7 @@ function bot(o) {
   for (let i = 0; i < df.move; i++) {
     let lo = null, hi = null, ld = 0, hd = 0;
     for (const k in want) { const d = want[k] - cnt[k]; if (d > ld) { ld = d; lo = k; } if (-d > hd) { hd = -d; hi = k; } }
-    if (!lo || !hi || (hd < 2 && !(hi === 's' && want.s === 0) && !(hi === 'g' && want.g === 0))) break;
+    if (!lo || !hi || (hd < 2 && !(hi === 's' && want.s === 0) && !(hi === 'g' && want.g === 0) && !(hi === 'i' && want.i === 0))) break;
     const u = by[hi].pop(); if (!u) break;
     setIdle(u); cnt[hi]--;
   }
@@ -85,14 +85,16 @@ function bot(o) {
 }
 
 // koľko osadníkov chce bot na ktorej práci (podľa počtu ľudí a fázy hry)
-function shares(n, r, df, farms, mills, ready) {
+function shares(n, r, df, farms, mills, ready, age) {
   // pred vekom 2 šetrí jedlo (800); zlato potrebuje len na vylepšenia a obchod
   let f = ready ? .65 : n < 10 ? .7 : n < 20 ? .6 : .55, g = n < 10 ? 0 : df.trade ? (n < 20 ? .1 : .15) : .06;
   // kameň len na potrebu: mlyn potrebuje 50 kameňa
   const needS = farms.length && mills.length < farms.length + 1 ? BLD.mill.cost.s + 20 : 0;
   const s = r.s < needS ? (n >= 12 ? 2 : 1) : 0;
-  const want = { f: Math.round(n * f), g: Math.round(n * g), s };
-  want.w = Math.max(1, n - want.f - want.g - s);
+  // v0.6: od Koloniálneho veku ťaží železo na vojsko (zásoba do 1000)
+  const i = age >= 2 && r.i < 1000 ? Math.round(n * (n < 20 ? .1 : .15)) : 0;
+  const want = { f: Math.round(n * f), g: Math.round(n * g), s, i };
+  want.w = Math.max(1, n - want.f - want.g - s - i);
   return want;
 }
 
@@ -124,7 +126,7 @@ function botBuild(o, type, my, tc, nb) {
     // necháme okolo budovy voľný okraj, aby sa nezastavali cesty
     if (!canPlace(type, x, y) || !canPlaceRing(x, y, s)) continue;
     // poradie: drevorubač, nečinný, baník, ostatní – v rámci skupiny najbližší
-    const rank = u => (u.task === 'idle' ? 15 : u.ck === 'w' ? 0 : u.ck === 'g' || u.ck === 's' ? 30 : 60) + D(u.x, u.y, x, y);
+    const rank = u => (u.task === 'idle' ? 15 : u.ck === 'w' ? 0 : u.ck === 'g' || u.ck === 's' || u.ck === 'i' ? 30 : 60) + D(u.x, u.y, x, y);
     const bs = my.filter(u => u.task !== 'build').sort((p, q) => rank(p) - rank(q)).slice(0, nb);
     if (!bs.length) return;
     placeBuilding(o, type, x, y, bs);

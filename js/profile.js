@@ -9,6 +9,7 @@ const ACH = [
   { id: 'jedlo', name: 'Plné sýpky', desc: 'Zozbieraj spolu 1 000 jedla', test: p => p.tot.f >= 1000 },
   { id: 'kamen', name: 'Kameňolom', desc: 'Vyťaž spolu 500 kameňa', test: p => p.tot.s >= 500 },
   { id: 'zlato', name: 'Zlatá horúčka', desc: 'Vyťaž spolu 500 zlata', test: p => p.tot.g >= 500 },
+  { id: 'zelezo', name: 'Železná ruka', desc: 'Vyťaž spolu 500 železa', test: p => (p.tot.i || 0) >= 500 },
   { id: 'stav10', name: 'Staviteľ', desc: 'Postav spolu 10 budov', test: p => p.tot.built >= 10 },
   { id: 'vil20', name: 'Rastúca dedina', desc: 'Maj naraz 20 osadníkov', test: p => p.best.pop >= 20 },
   { id: 'tc2', name: 'Druhé mesto', desc: 'Postav ďalšie centrum mesta', test: p => p.tot.b_tc >= 1 },

@@ -10,7 +10,7 @@ function mmResize() {
 addEventListener('resize', mmResize);
 
 // podklad: tráva a zdroje, 1 pixel = 1 dlaždica (prekresľuje sa raz za 3 s – stromy miznú)
-const MM_COL = { oak: [38, 82, 30], pine: [30, 70, 34], berry: [170, 60, 70], stone: [175, 175, 170], gold: [235, 200, 60] };
+const MM_COL = { oak: [38, 82, 30], pine: [30, 70, 34], berry: [170, 60, 70], stone: [175, 175, 170], gold: [235, 200, 60], iron: [140, 85, 70] };
 function mmBase() {
   const w = S.mw, h = S.mh;
   if (!MM.base || MM.base.width !== w || MM.base.height !== h) { MM.base = document.createElement('canvas'); MM.base.width = w; MM.base.height = h; }

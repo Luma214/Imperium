@@ -97,9 +97,9 @@ function forest(x, y, n, r) {
 function newWorld(opts) {
   const mw = opts.size || 96, mh = mw, players = opts.players || 2;
   S = {
-    v: 2, ver: 4, id: 1, mw, mh, mode: opts.mode || 'dobyvatel', time: 0,
+    v: 2, ver: 5, id: 1, mw, mh, mode: opts.mode || 'dobyvatel', time: 0,
     nodes: [], blds: [], units: [], anim: [], tr: [], ground: [],
-    pl: [], stats: { gathered: { f: 0, w: 0, s: 0, g: 0, p: 0 }, built: 0, trained: 0 }
+    pl: [], dead: [], stats: { gathered: { f: 0, w: 0, s: 0, g: 0, p: 0, i: 0 }, built: 0, trained: 0 }
   };
   G = new Array(mw * mh).fill(null); BYID = new Map();
 
@@ -117,12 +117,12 @@ function newWorld(opts) {
   const names = KINGDOMS.slice().sort(() => Math.random() - .5);
   bases.forEach(([x, y], o) => {
     S.pl.push({ col: PCOL[o], name: o ? names[o - 1] : 'Ty', bot: o > 0, diff: o ? CL(opts.diff == null ? 1 : opts.diff, 0, 4) : null,
-      res: { f: 200, w: 200, s: 100, g: 100, p: 0 }, got: 0, age: 1, tech: {}, mkt: { f: 100, w: 100, s: 100 } });
+      res: { f: 200, w: 200, s: 100, g: 100, p: 0, i: 0 }, got: 0, age: 1, tech: {}, mkt: { f: 100, w: 100, s: 100, i: 100 } });
     addBld(o, 'tc', x, y, true);
     for (let i = 0; i < START_VIL; i++) addUnit(o, x + .4 + (i % 3) * .9, y + 3.5 + Math.floor(i / 3) * .8);
     addExplorer(o, x + 3.5, y + 3.5);
   });
-  // pri každej základni rovnaké suroviny (smerom do stredu mapy): kríky, 2 lesíky, 1 kameňolom, 2 zlaté bane
+  // pri každej základni rovnaké suroviny (smerom do stredu mapy): kríky, 2 lesíky, 1 kameňolom, 2 zlaté bane, 1 železná baňa
   bases.forEach(([x, y]) => {
     const dx = x < mw / 2 ? 1 : -1, dy = y < mh / 2 ? 1 : -1, cx = x + 1, cy = y + 1;
     cluster('berry', cx + dx * 6, cy - dy * 1, 5, 1);
@@ -131,6 +131,7 @@ function newWorld(opts) {
     mine('stone', cx + dx * 7, cy + dy * 7);
     mine('gold', cx + dx * 2, cy + dy * 9);
     mine('gold', cx + dx * 15, cy + dy * 13);
+    ironNear(x, y);
   });
   const far = (x, y, r = 9) => bases.every(([bx, by]) => D(x, y, bx + 1, by + 1) > r);
   // les po okrajoch mapy (len úzky pás)
@@ -144,7 +145,7 @@ function newWorld(opts) {
   for (let i = 0; i < area / 700; i++) { const x = RI(6, mw - 7), y = RI(6, mh - 7); if (far(x, y)) cluster('berry', x, y, 4, 1); }
   // ďalšie bane a lomy mimo základní – málo, aby sa o ne oplatilo bojovať
   const extra = players + Math.round(area / 9000);
-  for (const t of ['gold', 'stone']) for (let i = 0, k = 0; i < extra && k < 200; k++) {
+  for (const t of ['gold', 'stone', 'iron']) for (let i = 0, k = 0; i < extra && k < 200; k++) {
     const x = RI(8, mw - 9), y = RI(8, mh - 9);
     if (far(x, y, 22) && S.nodes.every(n => !NODE[n.t].inf || D(n.x, n.y, x, y) > 14) && mine(t, x, y)) i++;
   }
@@ -159,6 +160,18 @@ function mine(t, x, y) {
   let made = 0, gid = 0;
   for (const [i, j] of spots) if (made < 3) { const n = addNode(t, x + i, y + j); if (n) { made++; if (!gid) gid = n.id; n.g = gid; } }
   return made > 0;
+}
+// železná baňa pri základni: skúša miesta smerom do stredu mapy, kým sa nezmestia všetky 3 políčka
+function ironNear(x, y) {
+  const dx = x < S.mw / 2 ? 1 : -1, dy = y < S.mh / 2 ? 1 : -1, cx = x + 1, cy = y + 1;
+  const tries = [[12, -2], [11, 9], [-3, 13], [13, 4], [6, 14], [16, 0], [9, 16], [17, 8]];
+  for (const [i, j] of tries) {
+    const px = cx + dx * i, py = cy + dy * j;
+    if (!inMap(px - 1, py - 1) || !inMap(px + 2, py + 2)) continue;
+    let ok = true; for (let a = -1; a <= 2 && ok; a++) for (let b = -1; b <= 2; b++) if (G[px + a + (py + b) * S.mw]) { ok = false; break; }
+    if (ok && mine('iron', px, py)) return true;
+  }
+  return mine('iron', cx + dx * 12, cy - dy * 2);
 }
 // staré uloženie (v0.4): spojí susedné políčka baní a lomov do skupín
 function groupMines() {

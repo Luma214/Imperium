@@ -51,6 +51,7 @@ function renderMenu(scr) {
       <table>
         <tr><td>${icon('ic_food', 'ri')} Jedlo</td><td>${Math.floor(T.f)}</td><td>${icon('ic_wood', 'ri')} Drevo</td><td>${Math.floor(T.w)}</td></tr>
         <tr><td>${icon('ic_stone', 'ri')} Kameň</td><td>${Math.floor(T.s)}</td><td>${icon('ic_gold', 'ri')} Zlato</td><td>${Math.floor(T.g)}</td></tr>
+        <tr><td>${icon('ic_iron', 'ri')} Železo</td><td>${Math.floor(T.i || 0)}</td><td></td><td></td></tr>
         <tr><td>Budovy</td><td>${T.built}</td><td>Osadníci</td><td>${T.trained}</td></tr>
         <tr><td>Hry</td><td>${T.games}</td><td>Výhry</td><td>${T.wins}</td></tr>
         <tr><td>Čas hrania</td><td colspan="3">${fmtTime(T.time)}</td></tr>

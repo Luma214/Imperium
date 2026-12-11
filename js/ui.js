@@ -76,6 +76,7 @@ function onScreen(x, y) { const [a, b] = toScreen(x, y); return a > 0 && a < VW 
 function placeView() { const ph = $('panel').offsetHeight, th = $('top').offsetHeight; return { x: VW / 2, y: th + (VH - ph - th) / 2 }; }
 function startPlace(type) {
   const d = BLD[type];
+  if (d.age && plOf(0).age < d.age) { msg(d.name + ' – až v ' + AGES[d.age].replace('vek', 'veku')); return; }
   if (d.lock) { msg(d.name + ' príde vo verzii ' + d.lock); return; }
   const m = missing(0, d.cost); if (m) { msg(m); return; }
   UI.place = { type, x: 0, y: 0 }; updatePlace();
@@ -122,7 +123,9 @@ function confirmPlace() {
 function drawTop() {
   const r = S.pl[0].res;
   // pšenica sa ukáže, až keď máš farmu alebo nejakú pšenicu
-  const ks = ['f', 'w', 's', 'g'].concat(r.p >= 1 || S.blds.some(b => b.o === 0 && b.type === 'farm') ? ['p'] : []);
+  // železo od Koloniálneho veku (alebo keď ho už máš)
+  const ks = ['f', 'w', 's', 'g'].concat(plOf(0).age >= 2 || r.i >= 1 || S.units.some(u => u.o === 0 && u.ck === 'i' && u.task === 'gather') ? ['i'] : [])
+    .concat(r.p >= 1 || S.blds.some(b => b.o === 0 && b.type === 'farm') ? ['p'] : []);
   $('res').innerHTML = ks.map(k => `<span>${icon(RES[k].icon, 'ti')}${Math.floor(r[k] || 0)}</span>`).join('') +
     `<span>${icon('ic_house', 'ti')}${pop(0)}/${cap(0)}</span>`;
 }
@@ -181,7 +184,8 @@ function drawPanel() {
       const c = {}; for (const u of us) { const t = taskTxt(u); c[t] = (c[t] || 0) + 1; }
       info = `<img class="por" src="assets/ic_vil.png"><div class="pt"><b>Osadníci ×${us.length}</b><small>${Object.keys(c).map(k => k + ' ' + c[k]).join(' · ')}</small></div>`;
     }
-    acts = !vils.length ? [] : BUILD_MENU.map(t => ['b:' + t, icon(bldIcon(t)), BLD[t].name, BLD[t].lock ? BLD[t].lock : costHtml(BLD[t].cost), BLD[t].lock ? 'lock' : canPay(0, BLD[t].cost) ? '' : 'poor']);
+    const ag = plOf(0).age, ageLock = t => BLD[t].age && ag < BLD[t].age;
+    acts = !vils.length ? [] : BUILD_MENU.map(t => ['b:' + t, icon(bldIcon(t)), BLD[t].name, ageLock(t) ? AGES[BLD[t].age] : BLD[t].lock ? BLD[t].lock : costHtml(BLD[t].cost), ageLock(t) || BLD[t].lock ? 'lock' : canPay(0, BLD[t].cost) ? '' : 'poor']);
     acts.push(['stop', '✋', 'Zastaviť', ''], ['desel', '✕', 'Zrušiť výber', '']);
     sig += acts.map(a => a[4]).join();
   } else if (st.k === 'node') {
@@ -219,7 +223,7 @@ function drawPanel() {
       sub = b.rs ? `Skúma: ${TECH[b.rs].name} ${Math.floor(b.rt / TECH[b.rs].time * 100)} %` : 'Kúpa / predaj po 100 kusoch za zlato';
       if (b.rs) extra = barHtml(b.rt / TECH[b.rs].time, '#5ab0f2');
       if (mine) {
-        for (const k of ['f', 'w', 's']) acts.push(['buy:' + k, icon(RES[k].icon), 'Kúpiť 100', `${icon('ic_gold', 'ri')}${buyPrice(0, k)}`, p.res.g >= buyPrice(0, k) ? '' : 'poor'],
+        for (const k of ['f', 'w', 's', 'i']) acts.push(['buy:' + k, icon(RES[k].icon), 'Kúpiť 100', `${icon('ic_gold', 'ri')}${buyPrice(0, k)}`, p.res.g >= buyPrice(0, k) ? '' : 'poor'],
           ['sell:' + k, icon(RES[k].icon), 'Predať 100', `+${icon('ic_gold', 'ri')}${sellPrice(0, k)}`, p.res[k] >= 100 ? '' : 'poor']);
         if (b.rs) acts.push(['xtech', '✕', 'Zrušiť', TECH[b.rs].name]);
         for (const id in TECH) if (TECH[id].b === 'market' && !techDone(0, id) && !techBusy(0, id))

@@ -86,6 +86,8 @@ function damageUnit(u, dmg, from) {
   }
   const i = S.units.indexOf(u); if (i >= 0) S.units.splice(i, 1);
   BYID.delete(u.id);
+  // telo ostane chvíľu ležať (v0.6)
+  (S.dead || (S.dead = [])).push({ k: u.k || 'vil', o: u.o, x: u.x, y: u.y, dir: u.dir || 1, t: S.time });
   if (u.o === 0) msg('Osadník padol!');
 }
 // strážca pokladu: napadne každého pri poklade, prenasleduje len kúsok

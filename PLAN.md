@@ -53,10 +53,17 @@ Každý vek sa **úplne dokončí** (hospodárstvo, budovy, vylepšenia, bot) a 
 - ✅ **E3 – prieskumník bota** (v0.5f, 11. 12. 2026): bot vidí len to, čo objavil (mapa objavenia po bunkách 4×4, ukladá sa). Prieskumník chodí v špirále od základne k najbližším neobjaveným miestam, berie poklady, ktorých strážcov podľa odhadu boja porazí (najvyšší stupeň podľa obtiažnosti: 1/2/3/4/4), bráni sa pri prieskume, z boja ustúpi domov pri 50–30 % životov a pokračuje pri 60 %. Lov a zber bota len na objavených miestach.
 - ✅ **E4 – trh, vylepšenia, vek 2** (v0.5f): bot postaví trh (od Ľahkého, pri 12 osadníkoch), kupuje vylepšenia podľa toho, na čom robí najviac ľudí (Ľahký 2, ostatní všetky), necháva si jedlo na vek. Obchod od Ťažkého (predá prebytok dreva, dokúpi jedlo na vek, kameň). Postup do Koloniálneho veku podľa DIFF (ageVil, ageMin). Test 15 min na mape 96: Stredný vek 2 v 11,7. min, Ťažký 8,7., Najťažší 7–8. min; Najľahší a Ľahký po 15. min.
 - ✅ **Kontrola a výkon** (v0.5f): plátno najviac 2× (na iPhone predtým 3×), hmla vojny jedným obrázkom – kreslenie 2,5× rýchlejšie, vzhľad rovnaký. Vyhladené cesty (osadníci chodia rovno, nie po schodíkoch). Nečinní osadníci sa rozostúpia, nestoja v sebe.
-- ➡️ **Objaviteľský vek je hotový.** Ďalej Michalove testy a opravy, potom v0.6.
+- ✅ **Objaviteľský vek je hotový.**
 
 ### 2. Koloniálny vek (v0.6)
-Železo (ruda z baní), kasárne, stajne, prvé vojenské jednotky (pešiak, lukostrelec, jazdec), životy jednotiek a budov, boj (kameň–papier–nožnice), centrum mesta strieľa, zvon (osadníci do centra), drevená veža, bot útočí, výhra/prehra. Vylepšenia veku 2. Pred začatím: zoznam obrázkov + prompty pre Gemini.
+Obrázky v assets/ (commit 80e02f9): stable, iron1–3, pike_/archer_/cav_ stand/walk/attack/dead, vil_dead, ic_iron, ic_pike, ic_archer, ic_cav, ic_bell (+ barracks, tower_wood). Obrázky jednotiek majú rôznu mierku podľa pózy – výška sa nastavuje v kóde pre každú pózu zvlášť.
+- ✅ **A – železo** (v0.6a, 11. 12. 2026): nová surovina železo (ic_iron, v lište od Koloniálneho veku), železné bane iron1–3 (nekonečné, 10 osadníkov na baňu, 0,6/s ako zlato), pri každom hráčovi 1 baňa + pár po mape, trh kupuje/predáva železo. Kasárne, stajne a drevená veža sú zamknuté do Koloniálneho veku (v menu „Koloniálny vek“). Padlý osadník leží 30 s (vil_dead, tunika vo farbe hráča). Bot vo veku 2 ťaží železo (10–15 % ľudí, zásoba do 1000). Kronika: Železná ruka (500 železa). Staré uloženie dostane železné bane.
+- **B – kasárne, stajne, jednotky**: kasárne 3×3 (200 dreva, 50 s) – pešiak (50 jedla, 30 dreva, 20 železa), lukostrelec (50 jedla, 40 dreva, 10 železa); stajne 3×3 (250 dreva, 50 s) – jazdec (100 jedla, 50 zlata, 40 železa, 2 obyvatelia). Rad 5, zhromaždisko ⚑, prefarbenie tuniky, „vybrať všetko vojsko“, pochod vo formácii.
+- **C – boj**: životy a pásik životov pre jednotky aj budovy, automatický útok v dohľade, ťuknutie na nepriateľa = útok, lukostrelec z 6 políčok. Kameň–papier–nožnice: pešiak ×3 proti jazde, jazdec ×2 proti lukostrelcom a osadníkom, lukostrelec ×2 proti pešiakom. Pózy stand/walk/attack/dead. Budovy sa dajú zničiť (pešiak bonus proti budovám), osadník opravuje.
+- **D – obrana**: centrum mesta strieľa, zvon (ic_bell) – osadníci do centra (max 10, +1 šíp každý), drevená veža 1×1 (100 dreva, 30 s, dostrel 7).
+- **E – vylepšenia veku 2**: trh (drevo, zlato, železo, farmy +20 %), kasárne a stajne (životy/útok jednotiek). Bot ich kupuje podľa obtiažnosti.
+- **F – vojsko bota**: kasárne, stajne, mix jednotiek podľa toho, čo vidí, obrana a zvon, útoky vo vlnách podľa obtiažnosti, ústup ranených.
+- **G – výhra a prehra**: prehra = žiadne centrum ani osadníci, výhra = to isté u všetkých botov. Obrazovka výsledku, štatistiky, XP za výhru, nové činy v Kronike.
 
 ### 3. Pevnostný vek (v0.7)
 Pevnosť, delostrelectvo a obliehanie, kamenná veža, hradby a brána, kováč (vylepšenia útoku a obrany), silnejšie jednotky, vylepšenia veku 3, bot v pevnostnom veku.
