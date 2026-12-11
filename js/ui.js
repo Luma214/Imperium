@@ -31,12 +31,14 @@ function onTap(sx, sy) {
     return;
   }
   if (us.length) {
-    const own = o && o.type && o.o === 0;
+    // vlastná budova: pošleme ich tam len keď je čo robiť (stavať, farma, odniesť suroviny), inak ju vyberieme
+    const own = o && o.type && o.o === 0 && (o.done < 1 || o.type === 'farm' || (BLD[o.type].drop && us.some(u => u.carry)));
     if (o && (o.t || own)) {
       cmdTarget(us, o); setPing(o.x + (o.type ? BLD[o.type].s / 2 : .5), o.y + (o.type ? BLD[o.type].s / 2 : .5));
       if (o.t) msg('Zbierajú: ' + RES[NODE[o.t].k].name);
       else if (o.done < 1) msg('Idú stavať: ' + BLD[o.type].name);
       else if (o.type === 'farm') msg('Idú obrábať farmu');
+      else msg('Nesú suroviny do: ' + BLD[o.type].name);
       return;
     }
     if (!o) { const w = toWorld(sx, sy); cmdMove(us, w.x, w.y); setPing(w.x, w.y); return; }
@@ -78,13 +80,14 @@ function updatePlace() {
 }
 function confirmPlace() {
   const p = UI.place; if (!p) return;
+  // stavajú len vybraní osadníci; ak nikto nie je vybraný, zoberie sa len nečinný (pracujúcich nikdy neberieme)
   let us = selUnits();
   if (!us.length) {
     let best = null, bd = 1e9;
-    for (const u of S.units) if (u.o === 0) { const d = D(u.x, u.y, p.x, p.y) + (u.task === 'idle' ? 0 : 30); if (d < bd) { bd = d; best = u; } }
+    for (const u of S.units) if (u.o === 0 && u.task === 'idle') { const d = D(u.x, u.y, p.x, p.y); if (d < bd) { bd = d; best = u; } }
     if (best) us = [best];
   }
-  if (!us.length) { msg('Nemáš osadníka, ktorý by staval'); return; }
+  if (!us.length) { msg('Najprv vyber osadníka, ktorý bude stavať'); return; }
   const r = placeBuilding(0, p.type, p.x, p.y, us);
   if (typeof r === 'string') { msg(r); return; }
   UI.place = null; setPing(p.x + BLD[p.type].s / 2, p.y + BLD[p.type].s / 2);

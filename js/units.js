@@ -56,7 +56,9 @@ function goNear(u, key, x, y, s, inside, pathFn, dt) {
   return 0;
 }
 function face(u, x, y) { const sx = isoX(x - u.x, y - u.y); if (Math.abs(sx) > .01) u.dir = sx > 0 ? 1 : -1; }
-function setIdle(u) { u.task = 'idle'; u.path = null; u.pk = null; u.fail = 0; }
+// zapamätá si zber, aby sa k nemu po stavbe vrátil
+function rememberWork(u) { if (u.task === 'gather' && u.ck) u.prev = { tgt: u.tgt, ck: u.ck }; else if (u.task !== 'build') u.prev = null; }
+function setIdle(u) { u.prev = null; u.task = 'idle'; u.path = null; u.pk = null; u.fail = 0; }
 
 // ---------- jeden osadník ----------
 function upUnit(u, dt) {
@@ -71,7 +73,9 @@ function upUnit(u, dt) {
     const b = BYID.get(u.tgt);
     if (!b) { setIdle(u); return; }
     if (b.done >= 1) {
-      if (b.type === 'farm' && !farmTaken(b, u)) { u.task = 'gather'; u.ck = 'f'; return; }
+      if (b.type === 'farm' && !farmTaken(b, u)) { u.task = 'gather'; u.ck = 'f'; u.prev = null; return; }
+      // po dostavaní sa osadník vráti k práci, ktorú robil predtým
+      if (u.prev) { const p = u.prev; u.prev = null; u.task = 'gather'; u.ck = p.ck; u.tgt = BYID.has(p.tgt) ? p.tgt : 0; u.path = null; u.pk = null; u.fail = 0; return; }
       // pomôž s inou rozostavanou budovou nablízku
       const nb = S.blds.find(o => o.o === u.o && o.done < 1 && rectDist(u, o.x, o.y, BLD[o.type].s) < 8);
       if (nb) { u.tgt = nb.id; return; }
@@ -167,6 +171,7 @@ function cmdTarget(us, t) {
   // t = zdroj alebo budova
   for (const u of us) {
     u.path = null; u.pk = null; u.fail = 0;
+    if (!t.t && t.done < 1) rememberWork(u); else u.prev = null;
     if (t.t) { u.task = 'gather'; u.tgt = t.id; if (u.ck !== NODE[t.t].k && !u.carry) u.ck = NODE[t.t].k; }
     else if (t.done < 1) { u.task = 'build'; u.tgt = t.id; }
     else if (t.type === 'farm') { u.task = 'gather'; u.tgt = t.id; }
@@ -176,7 +181,7 @@ function cmdTarget(us, t) {
 }
 function cmdMove(us, x, y) {
   us.forEach((u, i) => {
-    u.task = 'move'; u.path = null; u.pk = null;
+    u.task = 'move'; u.path = null; u.pk = null; u.prev = null;
     u.tx = x + (i % 3 - 1) * .7; u.ty = y + Math.floor(i / 3) * .7;
   });
 }
@@ -185,7 +190,7 @@ function placeBuilding(o, type, x, y, builders) {
   const m = missing(o, BLD[type].cost); if (m) return m;
   pay(o, BLD[type].cost);
   const b = addBld(o, type, x, y, false);
-  builders.forEach(u => { u.task = 'build'; u.tgt = b.id; u.path = null; u.pk = null; });
+  builders.forEach(u => { rememberWork(u); u.task = 'build'; u.tgt = b.id; u.path = null; u.pk = null; });
   return b;
 }
 function cancelBuilding(b) {
