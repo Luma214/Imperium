@@ -42,6 +42,7 @@ function drawMini() {
   for (const b of S.blds) { const s = BLD[b.type].s; X.fillStyle = S.pl[b.o].col; X.fillRect(b.x - px * .5, b.y - px * .5, Math.max(s, px * 2.5) , Math.max(s, px * 2.5)); }
   const us = Math.max(1, px * 1.6);
   for (const u of S.units) { X.fillStyle = S.pl[u.o].col; X.fillRect(u.x - us / 2, u.y - us / 2, us, us); }
+  X.fillStyle = '#c8a26a'; for (const a of S.anim) if (!a.dead && a.o < 0) X.fillRect(a.x - us / 3, a.y - us / 3, us * .66, us * .66);
   // čo práve vidíš na obrazovke
   const c = [toWorld(0, 0), toWorld(VW, 0), toWorld(VW, VH), toWorld(0, VH)];
   X.strokeStyle = '#fff'; X.lineWidth = px * 1.2; X.beginPath();

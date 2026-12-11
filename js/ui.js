@@ -21,6 +21,14 @@ function onTap(sx, sy) {
   if (UI.place) { const pv = placeView(); cam.x += (sx - pv.x) / cam.z; cam.y += (sy - pv.y) / cam.z; clampCam(); return; }
   const o = hitTest(sx, sy), us = selUnits(), now = performance.now();
   if (UI.rally) { setRally(o, sx, sy); return; }
+  if (o && o.an) {                                      // zviera
+    const ok = o.dead || ANIMAL[o.an].wild || o.o === 0;
+    if (us.length && ok) {
+      cmdTarget(us, o); setPing(o.x, o.y);
+      msg(o.dead ? 'Spracúvajú: ' + ANIMAL[o.an].name : ANIMAL[o.an].wild ? 'Idú loviť: ' + ANIMAL[o.an].name : 'Idú zabiť: ' + ANIMAL[o.an].name);
+    } else selectObj(o);
+    return;
+  }
   if (o && o.task !== undefined) {                       // osadník
     if (o.o === 0) {
       if (UI.sel.units.length === 1 && UI.sel.units[0] === o.id && now - UI.lastTap < 450) {
@@ -121,12 +129,13 @@ function panelState() {
   if (us.length) return { k: 'units', us };
   const o = UI.sel.obj ? BYID.get(UI.sel.obj) : null;
   if (!o) { UI.sel.obj = 0; return { k: 'none' }; }
+  if (o.an) return { k: 'anim', o };
   if (o.task !== undefined) return { k: 'enemyUnit', o };
   if (o.t) return { k: 'node', o };
   return { k: 'bld', o };
 }
 function taskTxt(u) {
-  if (u.task === 'gather') { const t = BYID.get(u.tgt); return t && !t.t ? 'Obrába farmu' : 'Zbiera ' + RES[u.ck || 'f'].name; }
+  if (u.task === 'gather') { const t = BYID.get(u.tgt); return t && t.an ? (t.dead ? 'Spracúva: ' : ANIMAL[t.an].wild ? 'Loví: ' : 'Ide zabiť: ') + ANIMAL[t.an].name : t && !t.t ? 'Obrába farmu' : 'Zbiera ' + RES[u.ck || 'f'].name; }
   if (u.task === 'build') { const b = BYID.get(u.tgt); return b ? 'Stavia: ' + BLD[b.type].name : 'Stavia'; }
   if (u.task === 'move') return 'Ide';
   return 'Nečinný';
@@ -165,6 +174,13 @@ function drawPanel() {
     info = NODE[n.t].inf
       ? `<img class="por" src="assets/${NODE[n.t].imgs[n.v % 3]}.png"><div class="pt"><b>${nodeName(n)}</b><small>${RES[k].name} · nikdy sa neminie · ${wk}</small></div>`
       : `<img class="por" src="assets/${NODE[n.t].imgs[n.v % 3]}.png"><div class="pt"><b>${nodeName(n)}</b><small>${RES[k].name} ${n.a}/${n.max} · ${wk}</small>${barHtml(n.a / n.max, '#c9a35a')}</div>`;
+  } else if (st.k === 'anim') {
+    const a = st.o, d = ANIMAL[a.an], who = a.o < 0 ? 'Divá zver' : a.o === 0 ? 'Tvoje zviera' : S.pl[a.o].name;
+    let sub, bar = '';
+    if (a.dead) { sub = `Ulovené · jedlo ${Math.ceil(a.food)}/${d.wild ? d.food : Math.round(d.max)} · Zberači ${workers(a).length}/${d.slots}`; bar = barHtml(a.food / (d.wild ? d.food : d.max), '#e9a35a'); }
+    else if (d.wild) { sub = `${who} · jedlo ${d.food} · Vyber osadníkov a ťukni naň – zastrelia ho`; bar = a.hp < d.hp ? barHtml(a.hp / d.hp, '#d84a3a') : ''; }
+    else { sub = `${who} · jedlo ${Math.floor(a.food)}/${d.max}` + (a.food >= d.max ? ' · vykŕmené' : ' · priberá (pri ohrade rýchlejšie)'); bar = barHtml(a.food / d.max, '#e9a35a'); }
+    info = `<img class="por" src="assets/${a.an}_${a.dead ? 'dead' : 'stand'}.png"><div class="pt"><b>${d.name}</b><small>${sub}</small>${bar}</div>`;
   } else if (st.k === 'enemyUnit') {
     info = `<img class="por" src="assets/ic_vil.png"><div class="pt"><b>${VIL.name}</b><small>${S.pl[st.o.o].name}</small></div>`;
   } else {
@@ -176,6 +192,12 @@ function drawPanel() {
       if (b.q) extra = barHtml(b.qt / VIL.time, '#7fd35a');
       if (mine) acts = [['train', icon('ic_vil'), 'Osadník', costHtml(VIL.cost), canPay(0, VIL.cost) ? '' : 'poor']].concat(b.q ? [['untrain', '✕', 'Zrušiť', 'posledného']] : [])
         .concat([['rally', '⚑', 'Zhromaždisko', b.rally ? 'zmeniť' : 'nastaviť']]);
+    } else if (b.type === 'pen') {
+      const pq = b.pq || [], n = S.anim.filter(a => a.o === b.o && !a.dead && D(a.x, a.y, b.x + 1.5, b.y + 1.5) < 5).length;
+      sub = `Pri ohrade ${Math.min(n, d.fatten)}/${d.fatten} zvierat priberá rýchlejšie` + (pq.length ? ` · v rade ${pq.map(x => ANIMAL[x].name).join(', ')}` : '');
+      if (pq.length) extra = barHtml(b.qt / ANIMAL[pq[0]].time, '#7fd35a');
+      if (mine) acts = ['sheep', 'cow'].map(x => ['ta:' + x, icon(x + '_stand'), ANIMAL[x].name, costHtml(ANIMAL[x].cost), canPay(0, ANIMAL[x].cost) ? '' : 'poor'])
+        .concat(pq.length ? [['untra', '✕', 'Zrušiť', 'posledné']] : []);
     } else if (b.type === 'farm') sub = `Obrábajú ${workers(b).length}/${d.slots} · ` + d.desc;
     info = `<img class="por" src="assets/${bldIcon(b.type)}.png"><div class="pt"><b>${d.name}</b><small>${sub}</small>${extra}</div>`;
     sig += b.done >= 1 ? 'd' : 'u'; sig += acts.map(a => a[0] + a[4]).join();
@@ -203,6 +225,8 @@ $('pact').addEventListener('click', e => {
   else if (a === 'desel') selectObj(null);
   else if (a === 'train') { const r = train(0, o); msg(r || 'Osadník sa pripravuje'); }
   else if (a === 'untrain') untrain(0, o);
+  else if (a.startsWith('ta:')) { const r = trainAnimal(0, o, a.slice(3)); msg(r || ANIMAL[a.slice(3)].name + ' sa pripravuje'); }
+  else if (a === 'untra') untrainAnimal(0, o);
   else if (a === 'cancelb') { if (o) { cancelBuilding(o); selectObj(null); msg('Stavba zrušená, suroviny vrátené'); } }
   else if (a === 'idle') {
     const id = S.units.filter(u => u.o === 0 && u.task === 'idle');

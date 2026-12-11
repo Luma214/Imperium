@@ -58,7 +58,7 @@ function goNear(u, key, x, y, s, inside, pathFn, dt) {
 function face(u, x, y) { const sx = isoX(x - u.x, y - u.y); if (Math.abs(sx) > .01) u.dir = sx > 0 ? 1 : -1; }
 // zapamätá si zber, aby sa k nemu po stavbe vrátil
 function rememberWork(u) { if (u.task === 'gather' && u.ck) u.prev = { tgt: u.tgt, ck: u.ck }; else if (u.task !== 'build') u.prev = null; }
-function setIdle(u) { u.prev = null; u.gk = null; u.task = 'idle'; u.path = null; u.pk = null; u.fail = 0; }
+function setIdle(u) { u.prev = null; u.gk = null; u.hk = null; u.task = 'idle'; u.path = null; u.pk = null; u.fail = 0; }
 
 // ---------- jeden osadník ----------
 function upUnit(u, dt) {
@@ -92,19 +92,22 @@ function upUnit(u, dt) {
   }
   if (u.task === 'gather') {
     let t = BYID.get(u.tgt);
-    if (t && !t.t && (t.type !== 'farm' || t.done < 1)) t = null;
-    // surovina zmizla – nájdeme najbližšiu rovnakú s voľným miestom
+    if (t && !t.t && !t.an && (t.type !== 'farm' || t.done < 1)) t = null;
+    if (t && t.an && t.dead && t.food <= 0) t = null;
+    // surovina zmizla – nájdeme najbližšiu rovnakú s voľným miestom (po zvierati ďalšie zviera)
     if (!t) {
       const k = u.ck || 'f';
-      t = nearestFree(k, u.x, u.y, u, 14) || (k === 'f' ? freeFarm(u) : null);
+      t = (u.hk && nextAnimal(u, u.hk)) || nearestFree(k, u.x, u.y, u, 14) || (k === 'f' ? freeFarm(u) : null);
       if (t) { u.tgt = t.id; u.gk = null; u.pk = null; } else idleFull(u);
       return;
     }
-    // obsadíme si miesto (strom 3, kríky 3, farma 5, baňa a lom 10)
+    // živé zviera: lov / zabitie
+    if (t.an) { u.hk = t.an; if (!t.dead) { u.gk = null; huntStep(u, t, dt); return; } } else u.hk = null;
+    // obsadíme si miesto (strom 3, kríky 3, farma 5, baňa a lom 10, zviera 5)
     if (u.gk !== gkey(t)) {
       const sl = freeSlot(t, u);
       if (sl < 0) {
-        const alt = t.t ? nearestFree(kindOf(t), t.x, t.y, u, NODE[t.t].inf ? 24 : 14) : freeFarm(u);
+        const alt = t.an ? nextAnimal(u, t.an) : t.t ? nearestFree(kindOf(t), t.x, t.y, u, NODE[t.t].inf ? 24 : 14) : freeFarm(u);
         if (alt && alt !== t) { u.tgt = alt.id; u.pk = null; return; }
         idleFull(u); return;
       }
@@ -115,7 +118,7 @@ function upUnit(u, dt) {
     if (r === -1) {
       // nedá sa k nemu dostať – skúsime iný rovnakého druhu
       u.gk = null; u.tried = (u.tried || 0) + 1;
-      if (u.tried > 3 || !t.t) { u.tried = 0; setIdle(u); return; }
+      if (u.tried > 3 || !t.t) { u.tried = 0; if (t.an) { const nx = nextAnimal(u, t.an); if (nx && nx !== t) { u.tgt = nx.id; return; } } setIdle(u); return; }
       const k = kindOf(t); let best = null, bd = 1e9;
       for (const n of S.nodes) if (gkey(n) !== gkey(t) && NODE[n.t].k === k && freeSlot(n, u) >= 0) { const d = D(u.x, u.y, n.x, n.y) + (gkey(n) === u.lastBad ? 999 : 0); if (d < bd) { bd = d; best = n; } }
       u.lastBad = gkey(t); if (best) { u.tgt = best.id; u.pk = null; } else setIdle(u);
@@ -123,18 +126,20 @@ function upUnit(u, dt) {
     }
     if (r === 1) {
       u.tried = 0; u.ck = kindOf(t); u.working = true;
-      if (t.t) face(u, sp[2].x + .5, sp[2].y + .5); else if (Math.random() < dt * .3) u.dir = -u.dir;
+      if (t.t) face(u, sp[2].x + .5, sp[2].y + .5); else if (t.an) face(u, t.x, t.y); else if (Math.random() < dt * .3) u.dir = -u.dir;
       // AoE3: bez nosenia – kus ide hneď do zásob
-      u.t += dt * GATHER[t.t ? NODE[t.t].rate : 'farm'];
+      u.t += dt * GATHER[t.t ? NODE[t.t].rate : t.an ? ANIMAL[t.an].rate : 'farm'];
       if (u.t >= 1) {
         let n = Math.floor(u.t); u.t -= n;
         if (t.t && !NODE[t.t].inf) { n = Math.min(n, t.a); t.a -= n; }
+        if (t.an) { n = Math.min(n, Math.ceil(t.food)); t.food -= n; }
         S.pl[u.o].res[u.ck] += n;
         if (u.o === 0) S.stats.gathered[u.ck] += n;
         ev('gather', { o: u.o, k: u.ck, n });
         u.fl = (u.fl || 0) + n;
-        if (u.fl >= FLOAT_N) { u.fl -= FLOAT_N; if (u.o === 0) addFloat(u, FLOAT_N, u.ck); }
+        if (u.fl >= FLOAT_N) { u.fl -= FLOAT_N; if (u.o === 0) addFloat(u, FLOAT_N, u.ck, t.an ? 'ic_meat' : 0); }
         if (t.t && !NODE[t.t].inf && t.a <= 0) { removeNode(t); u.gk = null; }
+        if (t.an && t.food <= 0) { removeAnimal(t); u.gk = null; }
       }
     }
   }
@@ -181,7 +186,7 @@ function goPoint(u, key, x, y, dt) {
 }
 // „+5“ nad hlavou (len na obrazovke, neukladá sa)
 const FLOATS = [];
-function addFloat(u, n, k) { FLOATS.push({ x: u.x, y: u.y, n, k, t: performance.now() / 1000 }); if (FLOATS.length > 60) FLOATS.shift(); }
+function addFloat(u, n, k, ic) { FLOATS.push({ x: u.x, y: u.y, n, k, ic, t: performance.now() / 1000 }); if (FLOATS.length > 60) FLOATS.shift(); }
 
 // ---------- budovy ----------
 function upBlds(dt) {
@@ -216,7 +221,8 @@ function cmdTarget(us, t) {
   for (const u of us) {
     u.path = null; u.pk = null; u.fail = 0; u.gk = null;
     if (!t.t && t.done < 1) rememberWork(u); else u.prev = null;
-    if (t.t) { u.task = 'gather'; u.tgt = t.id; u.ck = NODE[t.t].k; }
+    if (t.an) { u.task = 'gather'; u.tgt = t.id; u.ck = 'f'; u.hk = t.an; u.at = 0; }
+    else if (t.t) { u.task = 'gather'; u.tgt = t.id; u.ck = NODE[t.t].k; }
     else if (t.done < 1) { u.task = 'build'; u.tgt = t.id; }
     else if (t.type === 'farm') { u.task = 'gather'; u.tgt = t.id; u.ck = 'f'; }
     else { u.task = 'move'; u.tx = t.x + BLD[t.type].s / 2; u.ty = t.y + BLD[t.type].s + .5; }

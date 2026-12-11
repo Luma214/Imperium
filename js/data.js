@@ -1,5 +1,5 @@
 // ===== Imperium: Zrod Ríše – dáta hry (ceny, budovy, suroviny, tituly) =====
-const VERZIA = '0.5a';
+const VERZIA = '0.5b';
 
 // Izometrická dlaždica 2:1
 const TW = 64, TH = 32;
@@ -28,7 +28,7 @@ const NODE = {
 };
 // Rýchlosť zberu ako v Age of Empires 3 (kusy za sekundu na 1 osadníka).
 // Bez nosenia – každý kus ide hneď do zásob. Kameň nie je v AoE3, má rýchlosť ako baňa.
-const GATHER = { tree: 0.5, berry: 0.67, farm: 0.67, gold: 0.6, stone: 0.6 };
+const GATHER = { tree: 0.5, berry: 0.67, farm: 0.67, gold: 0.6, stone: 0.6, hunt: 0.84, herd: 2.0 };
 const FLOAT_N = 5;     // po koľkých kusoch vyletí „+5“ nad hlavou
 
 // Budovy. s = veľkosť v dlaždiciach, w = šírka obrázka voči základni
@@ -39,6 +39,8 @@ const BLD = {
               desc: '+5 obyvateľov.' },
   farm:     { name: 'Farma', s: 3, cost: { w: 150 }, time: 20, imgs: ['farm'], icon: 'ic_farm', walk: true, w: 1.05, slots: 5,
               desc: 'Pšenica – nekonečný zdroj jedla pre 5 osadníkov.' },
+  pen:      { name: 'Ohrada', s: 3, cost: { w: 200 }, time: 30, imgs: ['pen'], icon: 'ic_pen', w: 1.05, fatten: 10,
+              desc: 'Trénuje ovce a kravy. Pri ohrade priberajú rýchlejšie (naraz 10 zvierat).' },
   barracks: { name: 'Kasárne', s: 3, lock: 'v0.6', imgs: ['barracks'], w: 1.1 },
   market:   { name: 'Trh', s: 3, lock: 'v0.7', imgs: ['market'], w: 1.1 },
   tower_wood:  { name: 'Drevená veža', s: 1, lock: 'v0.8', imgs: ['tower_wood'], w: 1.3 },
@@ -46,7 +48,17 @@ const BLD = {
 };
 // Veľkosti mapy (dlaždice na stranu)
 const MAP_SIZES = [[64, 'Malá'], [96, 'Stredná'], [144, 'Veľká'], [216, 'Obrovská']];
-const BUILD_MENU = ['house', 'farm', 'tc', 'barracks', 'market', 'tower_wood', 'tower_stone'];
+const BUILD_MENU = ['house', 'farm', 'pen', 'tc', 'barracks', 'market', 'tower_wood', 'tower_stone'];
+
+// Zvieratá. h = výška obrázka v bodoch, food = jedlo (pri domácich na začiatku), max = po vykŕmení
+// fat = priberanie za sekundu (pri ohrade ×5), slots = koľko osadníkov naraz spracúva zabité zviera
+const ANIMAL = {
+  deer:  { name: 'Jeleň', wild: 1, hp: 36, food: 400, speed: 2.2, wander: .6, h: 46, slots: 5, rate: 'hunt' },
+  sheep: { name: 'Ovca',  hp: 7,  food: 100, max: 300, fat: .1, cost: { f: 100 }, time: 15, speed: .9, wander: .4, h: 26, slots: 5, rate: 'herd' },
+  cow:   { name: 'Krava', hp: 14, food: 200, max: 600, fat: .2, cost: { f: 200 }, time: 20, speed: .8, wander: .35, h: 34, slots: 5, rate: 'herd' }
+};
+const PEN_FAT = 5;         // pri ohrade priberajú 5× rýchlejšie
+const HUNT = { range: 3, dmg: 12, rof: 1.5 };   // osadník strieľa na zver (útok 3 × 4 proti zveri)
 
 // Osadník
 const VIL = { cost: { f: 100 }, time: 25, speed: 1.6, name: 'Osadník', icon: 'ic_vil' };
@@ -68,7 +80,9 @@ const ASSETS = [
   'gold1', 'gold2', 'gold3', 'berry1', 'berry2', 'berry3', 'grass1', 'grass2', 'grass3', 'grass4',
   'towncenter', 'house1', 'house2', 'farm', 'barracks', 'market', 'tower_wood', 'tower_stone',
   'vil_stand', 'vil_walk', 'vil_chop', 'vil_carry',
-  'ic_food', 'ic_wood', 'ic_stone', 'ic_gold', 'ic_house', 'ic_farm', 'ic_tc', 'ic_vil'
+  'ic_food', 'ic_wood', 'ic_stone', 'ic_gold', 'ic_house', 'ic_farm', 'ic_tc', 'ic_vil',
+  'deer_stand', 'deer_walk', 'deer_dead', 'cow_stand', 'cow_walk', 'cow_dead', 'sheep_stand', 'sheep_walk', 'sheep_dead',
+  'pen', 'ic_pen', 'ic_meat'
 ];
 
 // pomocné funkcie

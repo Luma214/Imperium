@@ -57,6 +57,7 @@ function drawBld(b) {
   HIT.push({ o: b, x0, y0, x1: x0 + im.dw, y1: sy });
   if (b.done < 1) bar(sx, y0 - 4, Math.min(60, im.dw * .5), b.done);
   else if (b.q > 0) bar(sx, y0 - 4, 50, b.qt / VIL.time, '#7fd35a');
+  else if (b.pq && b.pq.length) bar(sx, y0 - 4, 50, b.qt / ANIMAL[b.pq[0]].time, '#7fd35a');
 }
 function flag(x, y, col) {
   ctx.strokeStyle = '#3b2814'; ctx.lineWidth = 1.5;
@@ -119,6 +120,24 @@ function drawUnit(u, selected) {
   HIT.push({ o: u, x0: sx - 13, y0: sy - VH_PX - 4, x1: sx + 13, y1: sy + 5, unit: 1 });
 }
 
+// zviera: stojí / kráča (striedanie 2 obrázkov) / zabité
+function drawAnimal(a, selected) {
+  const d = ANIMAL[a.an], sx = isoX(a.x, a.y), sy = isoY(a.x, a.y) + 2;
+  const name = a.an + (a.dead ? '_dead' : a.moving && Math.floor((NOW + a.anim) * (a.fl > 0 ? 7 : 4)) % 2 ? '_walk' : '_stand');
+  const base = IMG[name]; if (!base) return;
+  const h = a.dead ? d.h * .55 : d.h, w = Math.round(base.width * h / base.height), im = spr(name, w); if (!im) return;
+  ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(sx, sy, w * .32, w * .1, 0, 0, 7); ctx.fill();
+  if (selected) { ctx.strokeStyle = a.o === 0 ? '#fff' : a.o > 0 ? S.pl[a.o].col : '#f2c53d'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.ellipse(sx, sy, w * .4, w * .14, 0, 0, 7); ctx.stroke(); }
+  ctx.save(); ctx.translate(sx, sy); ctx.scale(a.dir < 0 ? -1 : 1, 1);
+  ctx.drawImage(im, -im.dw / 2, -im.dh + (a.dead ? 3 : 1), im.dw, im.dh); ctx.restore();
+  // domáce zviera: malý pásik farby hráča (komu patrí)
+  if (!a.dead && a.o >= 0) { ctx.fillStyle = S.pl[a.o].col; ctx.fillRect(sx - 5, sy - im.dh - 4, 10, 3); }
+  HIT.push({ o: a, x0: sx - Math.max(14, w / 2), y0: sy - im.dh - 4, x1: sx + Math.max(14, w / 2), y1: sy + 5, unit: 1 });
+  if (selected && !d.wild && !a.dead) bar(sx, sy - im.dh - 10, 26, a.food / d.max, '#e9a35a');
+  else if (selected && a.dead) bar(sx, sy - im.dh - 8, 26, a.food / d.food, '#e9a35a');
+  else if (selected && a.hp < d.hp) bar(sx, sy - im.dh - 8, 26, a.hp / d.hp, '#d84a3a');
+}
+
 // ---------- celý snímok ----------
 function draw() {
   NOW = performance.now() / 1000;
@@ -145,7 +164,7 @@ function draw() {
   for (const b of S.blds) if (BLD[b.type].walk && onScr(b.x + 1, b.y + 1)) drawFarm(b);
   // výber pod objektmi
   const selObj = UI.sel.obj ? BYID.get(UI.sel.obj) : null;
-  if (selObj && !selObj.task) {
+  if (selObj && !selObj.task && !selObj.an) {
     const s = selObj.type ? BLD[selObj.type].s : 1;
     ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.6; diamond(selObj.x, selObj.y, s, s); ctx.stroke();
   }
@@ -155,8 +174,10 @@ function draw() {
   for (const b of S.blds) if (!BLD[b.type].walk) { const s = BLD[b.type].s; if (onScr(b.x + s / 2, b.y + s / 2)) list.push([b.x + b.y + s, 1, b]); }
   const selU = new Set(UI.sel.units);
   for (const u of S.units) if (onScr(u.x, u.y)) list.push([u.x + u.y, 2, u]);
+  for (const a of S.anim) if (onScr(a.x, a.y)) list.push([a.x + a.y - (a.dead ? .3 : 0), 3, a]);
   list.sort((a, b) => a[0] - b[0]);
-  for (const [, k, o] of list) k === 0 ? drawNode(o) : k === 1 ? drawBld(o) : drawUnit(o, selU.has(o.id));
+  const selId = UI.sel.obj;
+  for (const [, k, o] of list) k === 0 ? drawNode(o) : k === 1 ? drawBld(o) : k === 2 ? drawUnit(o, selU.has(o.id)) : drawAnimal(o, o.id === selId);
   // zhromaždisko vybraného centra mesta (alebo pri jeho nastavovaní)
   const rtc = UI.rally ? BYID.get(UI.rally) : (selObj && selObj.type === 'tc' && selObj.o === 0 ? selObj : null);
   if (rtc && rtc.rally) drawRally(rtc);
@@ -191,7 +212,7 @@ function drawFloats() {
     const a = (now - f.t) / 1.2, x = isoX(f.x, f.y), y = isoY(f.x, f.y) - VH_PX - 6 - a * 22;
     ctx.globalAlpha = a < .7 ? 1 : (1 - a) / .3;
     ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.strokeText('+' + f.n, x + 2, y); ctx.fillStyle = '#fff6d0'; ctx.fillText('+' + f.n, x + 2, y);
-    const im = spr(RES[f.k].icon, 14); if (im) ctx.drawImage(im, x + 3, y - 7, 14, 14);
+    const im = spr(f.ic || RES[f.k].icon, 14); if (im) ctx.drawImage(im, x + 3, y - 7, 14, 14);
   }
   ctx.globalAlpha = 1; ctx.textAlign = 'start';
 }

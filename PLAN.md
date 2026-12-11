@@ -14,7 +14,7 @@ Webová stratégia (štýl Stronghold / Age of Empires 3) pre iPhone, GitHub Pag
 - Animácie kódom (pohyb, kývanie nástroja) zo 4 póz: vil_stand, vil_walk, vil_chop, vil_carry
 
 ## Assets
-oak1-3, pine1-3, stone1-3, gold1-3, berry1-3, grass1-4 (izometrické dlaždice), towncenter, house1-2, farm, barracks, market, tower_wood, tower_stone, vil_*, ic_food/wood/stone/gold/house/farm/tc/vil (ikonky). Nepoužité zatiaľ: barracks, market, tower_wood, tower_stone (zamknuté v menu stavieb). Pre vek 1 pripravené (zatiaľ nepoužité): deer_*, cow_*, sheep_*, wolf_*, bear_* (stand/walk/attack/dead), exp_stand/walk/attack, ic_exp, pen, ic_pen, treasure1–4, ic_meat.
+oak1-3, pine1-3, stone1-3, gold1-3, berry1-3, grass1-4 (izometrické dlaždice), towncenter, house1-2, farm, barracks, market, tower_wood, tower_stone, vil_*, ic_food/wood/stone/gold/house/farm/tc/vil (ikonky). Nepoužité zatiaľ: barracks, market, tower_wood, tower_stone (zamknuté v menu stavieb). Pre vek 1 pripravené (zatiaľ nepoužité): wolf_*, bear_* (stand/walk/attack/dead), exp_stand/walk/attack, ic_exp, treasure1–4. Použité od v0.5b: deer_*, cow_*, sheep_*, pen, ic_pen, ic_meat.
 
 ## Cieľ
 Všetky funkcie Age of Empires 3 DE na mobile (nie grafika ani animácie, ale funkcie), so súčasnou grafikou. Pomaly, ale isto a poriadne.
@@ -44,7 +44,7 @@ Každý vek sa **úplne dokončí** (hospodárstvo, budovy, vylepšenia, bot) a 
 
 ### 1. Objaviteľský vek (v0.5)
 - ✅ **A – hospodárstvo** (v0.5a, 11. 12. 2026): zber ako v AoE3 bez nosenia (drevo 0,5/s, bobule 0,67, farma 0,67, zlato 0,6, kameň 0,6), „+5“ nad hlavou, limity (strom 3, kríky 3, farma 5, baňa a lom 10 – celá skupina 3 políčok), farma 3×3 za 150 dreva, osadník 100 jedla / 25 s, 5 osadníkov na štarte, zhromaždisko centra mesta (⚑).
-- **B – zvieratá** (v0.5b): lov jeleňov (mäso), ohrada s kravami a ovcami (vykrmovanie). Obrázky: deer_*, cow_*, sheep_*, pen, ic_pen, ic_meat.
+- ✅ **B – zvieratá** (v0.5b, 11. 12. 2026): stáda jeleňov (2 pri každej základni + po mape), lov – osadník strieľa z 3 políčok (12 poškodenia / 1,5 s, jeleň 36 životov, 400 jedla), stádo pri zásahu uteká, spracovanie 0,84/s, 5 osadníkov na zviera. Ohrada 3×3 (200 dreva, 30 s): ovca 100 jedla → 300, krava 200 → 600, priberajú stále, pri ohrade 5× rýchlejšie (10 zvierat naraz); zabitie a spracovanie 2,0/s. Ďalšie zviera sa berie samo.
 - **C – prieskumník, poklady a hmla vojny** (v0.5c): hmla vojny, prieskumník, poklady 1–4 so strážcami (vlky, medvede), jednoduchý boj, ktorý na to treba. Rozhodnúť: strážcovia napadnú každého pri poklade, alebo sa len bránia. Obrázky: exp_*, ic_exp, wolf_*, bear_*, treasure1–4.
 - **D – vylepšenia a trh** (v0.5d): vylepšenia v centre mesta, trh (výmena surovín vrátane kameňa), mlyn (pšenica → chlieb, ak bude obrázok), postup do Koloniálneho veku.
 - **E – bot** (v0.5e): bot hrá celý vek 1 (hospodárstvo, lov, ohrada, poklady, vylepšenia, postup do veku 2), 5 obtiažností, tabuľka kráľovstiev.
@@ -74,6 +74,6 @@ Ladenie – vyváženie, výkon, opravy podľa testov.
 - `index.html` – len kostra stránky, `css/style.css` – vzhľad
 - `js/data.js` – ceny, budovy, zdroje, tituly, XP · `js/assets.js` – načítanie a prefarbenie spritov
 - `js/map.js` – mapa, izometria, generovanie, hľadanie cesty (A*) · `js/units.js` – osadníci, budovy, príkazy
-- `js/bot.js` – súper · `js/render.js` – kreslenie · `js/input.js` – dotyk/myš · `js/ui.js` – horná lišta a panel výberu
+- `js/animals.js` – zvieratá, lov, ohrada · `js/bot.js` – súper · `js/render.js` – kreslenie · `js/input.js` – dotyk/myš · `js/ui.js` – horná lišta a panel výberu
 - `js/profile.js` – Panovník, XP, Kronika činov · `js/menu.js` – menu a nastavenia · `js/minimap.js` – minimapa · `js/main.js` – slučka a ukladanie
 - Uloženie: `imperium2` (hra), `imperium_profil` (profil, nastavenia)

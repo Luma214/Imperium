@@ -21,6 +21,7 @@ function rebuildGrid() {
   for (const n of S.nodes) { G[n.x + n.y * S.mw] = n; BYID.set(n.id, n); }
   for (const b of S.blds) { stampBld(b); BYID.set(b.id, b); }
   for (const u of S.units) BYID.set(u.id, u);
+  for (const a of (S.anim || [])) BYID.set(a.id, a);
 }
 function stampBld(b, clear) {
   GRIDV++;
@@ -95,8 +96,8 @@ function forest(x, y, n, r) {
 function newWorld(opts) {
   const mw = opts.size || 96, mh = mw, players = opts.players || 2;
   S = {
-    v: 2, ver: 1, id: 1, mw, mh, mode: opts.mode || 'dobyvatel', time: 0,
-    nodes: [], blds: [], units: [], ground: [],
+    v: 2, ver: 2, id: 1, mw, mh, mode: opts.mode || 'dobyvatel', time: 0,
+    nodes: [], blds: [], units: [], anim: [], ground: [],
     pl: [], stats: { gathered: { f: 0, w: 0, s: 0, g: 0 }, built: 0, trained: 0 }
   };
   G = new Array(mw * mh).fill(null); BYID = new Map();
@@ -143,6 +144,8 @@ function newWorld(opts) {
     const x = RI(8, mw - 9), y = RI(8, mh - 9);
     if (far(x, y, 22) && S.nodes.every(n => !NODE[n.t].inf || D(n.x, n.y, x, y) > 14) && mine(t, x, y)) i++;
   }
+  // stáda jeleňov
+  spawnDeer(bases);
 }
 // baňa / lom = 3 políčka vedľa seba, nikdy sa neminú
 // všetky 3 políčka majú spoločné číslo skupiny „g“ – limit 10 osadníkov platí pre celú baňu
@@ -168,7 +171,7 @@ function groupMines() {
 
 // ---------- miesta pri surovine (aby sa osadníci neprekrývali) ----------
 const gkey = t => t.t ? (t.g || t.id) : t.id;                          // skupina (baňa = 3 políčka)
-const slotsOf = t => t.t ? NODE[t.t].slots : BLD[t.type].slots || 1;
+const slotsOf = t => t.t ? NODE[t.t].slots : t.an ? ANIMAL[t.an].slots : BLD[t.type].slots || 1;
 const groupTiles = t => t.g ? S.nodes.filter(n => n.g === t.g) : [t];
 // zoznam bodov, kde môžu osadníci stáť pri surovine / na farme
 const SPOTC = new Map();
@@ -180,6 +183,14 @@ function slotSpots(t) {
   return s;
 }
 function calcSpots(t) {
+  if (t.an) {   // zabité zviera: osadníci v kruhu okolo
+    const out = [];
+    for (let k = 0; k < slotsOf(t); k++) {
+      const a = k / slotsOf(t) * 6.283 + .4, x = t.x + Math.cos(a) * .55, y = t.y + Math.sin(a) * .55;
+      if (walk(Math.floor(x), Math.floor(y))) out.push([x, y, t]);
+    }
+    return out.length ? out : [[t.x, t.y, t]];
+  }
   if (!t.t) {   // farma: body vnútri poľa
     const s = BLD[t.type].s, P = [[.5, .5], [.8, .25], [.2, .8], [.25, .25], [.8, .78], [.5, .2], [.5, .82], [.2, .5], [.82, .5], [.5, .5]];
     return P.slice(0, slotsOf(t)).map(([a, b]) => [t.x + a * s, t.y + b * s]);

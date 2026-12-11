@@ -8,7 +8,8 @@ function loadGame() {
   try {
     const j = localStorage.getItem(SAVE_KEY); if (!j) return false;
     const s = JSON.parse(j); if (s.v !== 2) return false;
-    S = s; migrate(); rebuildGrid(); if (!S.ver) { groupMines(); S.ver = 1; } UI.sel = { units: [], obj: 0 }; UI.place = null; focusHome(); return true;
+    S = s; migrate(); rebuildGrid(); if (!S.ver) { groupMines(); S.ver = 1; }
+    if (S.ver < 2) { S.anim = []; spawnDeer(S.blds.filter(b => b.type === 'tc').sort((a, b) => a.o - b.o).slice(0, S.pl.length).map(b => [b.x, b.y])); S.ver = 2; } UI.sel = { units: [], obj: 0 }; UI.place = null; focusHome(); return true;
   } catch (e) { return false; }
 }
 // staré uloženie (v0.4) -> v0.5a
@@ -34,7 +35,7 @@ let last = performance.now(), mmT = 0, botT = 0, saveT = 0, uiT = 0;
 function step(dt) {
   S.time += dt;
   for (const u of S.units) upUnit(u, dt);
-  upBlds(dt);
+  upBlds(dt); upPens(dt); upAnimals(dt);
   if ((botT += dt) > 1.5) { botT = 0; S.pl.forEach((p, o) => { if (p.bot) bot(o); }); }
 }
 function loop(now) {
