@@ -163,7 +163,7 @@ function drawFog(x0, x1, y0, y1, onScr) {
 // zviera: stojí / kráča (striedanie 2 obrázkov) / zabité
 function drawAnimal(a, selected) {
   const d = ANIMAL[a.an], sx = isoX(a.x, a.y), sy = isoY(a.x, a.y) + 2;
-  const name = a.an + (a.dead ? '_dead' : a.moving && Math.floor((NOW + a.anim) * (a.fl > 0 ? 7 : 4)) % 2 ? '_walk' : '_stand');
+  const name = a.an + (a.dead ? '_dead' : a.atk && Math.floor((NOW + a.anim) * 3) % 2 ? '_attack' : a.moving && Math.floor((NOW + a.anim) * (a.fl > 0 ? 7 : 4)) % 2 ? '_walk' : '_stand');
   const base = IMG[name]; if (!base) return;
   const h = a.dead ? d.h * .55 : d.h, w = Math.round(base.width * h / base.height), im = spr(name, w); if (!im) return;
   ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(sx, sy, w * .32, w * .1, 0, 0, 7); ctx.fill();
