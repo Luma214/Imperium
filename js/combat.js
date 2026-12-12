@@ -115,7 +115,10 @@ function milStep(u, dt) {
   if (u.hx == null) { u.hx = u.x; u.hy = u.y; }
   u.scan = (u.scan || 0) - dt;
   if (u.scan <= 0) {
-    u.scan = R(.35, .55);
+    const iv = R(.35, .55); u.scan = iv;
+    // v0.6f: vojak v pokoji pri vlastnom centre mesta sa lieči (1,5 života/s, 8 s po zásahu)
+    if (u.hp < maxHp(u) && S.time - (u.hurt || -99) > 8 && S.blds.some(b => b.o === u.o && b.type === 'tc' && b.done >= 1 && D(u.x, u.y, b.x + 1.5, b.y + 1.5) < HEAL.r))
+      u.hp = Math.min(maxHp(u), u.hp + HEAL.rate * iv);
     const e = findEnemy(u, d.los);
     if (e) { u.task = 'attack'; u.tgt = e.id; u.man = 0; }
   }

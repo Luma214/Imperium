@@ -9,7 +9,7 @@ const BOT = { berryR: 16, huntR: 26, herdN: 6 };   // dosah bobúľ a lovu od ce
 function bot(o) {
   const pl = S.pl[o], r = pl.res;
   const tc = S.blds.find(b => b.o === o && b.type === 'tc' && b.done >= 1);
-  if (!tc) return;
+  if (!tc) { if (pl.bell) pl.bell = 0; return; }
   const df = DIFF[pl.diff == null ? 1 : pl.diff];
   const cx = tc.x + 1.5, cy = tc.y + 1.5;
   const my = S.units.filter(u => u.o === o && isVil(u));
@@ -20,7 +20,8 @@ function bot(o) {
   botExplorer(o, df, tc);
 
   // ---- 1. stály tréning osadníkov ----
-  while (tc.q < df.q && pop(o) + tc.q < Math.min(df.vil, cap(o)) && r.f >= VIL.cost.f) if (train(o, tc)) break;
+  // osadníkov najviac botVilMax (zvyšok miesta je pre vojsko – army.js)
+  while (tc.q < df.q && n + tc.q < botVilMax(df) && pop(o) + tc.q + queued(o) < cap(o) && r.f >= VIL.cost.f) if (train(o, tc)) break;
 
   // ---- 2. koľko jedla ešte dá príroda okolo centra ----
   let wild = 0;
@@ -29,14 +30,14 @@ function bot(o) {
 
   // ---- 3. rozdelenie práce podľa fázy ----
   const ready = pl.age === 1 && n >= df.ageVil && S.time >= df.ageMin * 60;   // čas na Koloniálny vek
-  const want = shares(n, r, df, farms, mills, ready, pl.age);
+  const want = shares(n, r, df, farms, mills, ready, pl.age, S.blds.some(b => b.o === o && b.type === 'stable'));
   const cnt = { f: 0, w: 0, g: 0, s: 0, i: 0 }, by = { f: [], w: [], g: [], s: [], i: [] };
   for (const u of my) if (u.task === 'gather' && cnt[u.ck] != null) { cnt[u.ck]++; by[u.ck].push(u); }
 
   // ---- 4. stavby (dom má prednosť a môže sa stavať popri inej stavbe) ----
   const building = S.blds.filter(b => b.o === o && b.done < 1);
-  const free = cap(o) - pop(o) - tc.q;
-  if (cap(o) < POP_MAX && cap(o) < df.vil + 5 && free <= df.gap && !building.some(b => b.type === 'house') && r.w >= BLD.house.cost.w)
+  const free = cap(o) - pop(o) - tc.q - queued(o);
+  if (cap(o) < POP_MAX && cap(o) < botVilMax(df) + (pl.age >= 2 ? df.army : 0) + 5 && free <= df.gap && !building.some(b => b.type === 'house') && r.w >= BLD.house.cost.w)
     botBuild(o, 'house', my, tc, 1);
   else if (building.filter(b => b.type !== 'house').length < df.par) {
     const farmSlots = farms.length * BLD.farm.slots, doneFarms = farms.filter(b => b.done >= 1).length;
@@ -54,6 +55,7 @@ function bot(o) {
   // ---- 4b. trh, vylepšenia, postup do veku ----
   botMarket(o, pl, df, my, tc, ready);
   botMilTech(o, pl, df);
+  botArmy(o, pl, df, tc, my);   // v0.6f: vojsko (army.js)
 
   // ---- 5. ohrada: chová ovce, keď je jedla nazvyš ----
   const pen = pens.find(b => b.done >= 1);
@@ -86,14 +88,19 @@ function bot(o) {
 }
 
 // koľko osadníkov chce bot na ktorej práci (podľa počtu ľudí a fázy hry)
-function shares(n, r, df, farms, mills, ready, age) {
+function shares(n, r, df, farms, mills, ready, age, stable) {
   // pred vekom 2 šetrí jedlo (800); zlato potrebuje len na vylepšenia a obchod
   let f = ready ? .65 : n < 10 ? .7 : n < 20 ? .6 : .55, g = n < 10 ? 0 : df.trade ? (n < 20 ? .1 : .15) : .06;
+  // v0.6f: vo veku 2 menej jedla (nehromadí ho), viac dreva na domy, vojsko a stavby; zlato na jazdu a vylepšenia
+  if (age >= 2) {
+    f = r.f > 2000 ? .3 : r.f > 1000 ? .38 : .45;
+    g = r.g > 1500 ? .03 : stable || df.trade ? .1 : .06;
+  }
   // kameň len na potrebu: mlyn potrebuje 50 kameňa
   const needS = farms.length && mills.length < farms.length + 1 ? BLD.mill.cost.s + 20 : 0;
   const s = r.s < needS ? (n >= 12 ? 2 : 1) : 0;
   // v0.6: od Koloniálneho veku ťaží železo na vojsko (zásoba do 1000)
-  const i = age >= 2 && r.i < 1000 ? Math.round(n * (n < 20 ? .1 : .15)) : 0;
+  const i = age >= 2 && r.i < 1000 ? Math.round(n * (n < 20 ? .1 : .13)) : 0;
   const want = { f: Math.round(n * f), g: Math.round(n * g), s, i };
   want.w = Math.max(1, n - want.f - want.g - s - i);
   return want;
@@ -252,6 +259,11 @@ function botMarket(o, pl, df, my, tc, ready) {
     if (r.w > 1200) trade(o, 'w', false);
     if (r.s < 60 && r.g > buyPrice(o, 's') + 200) trade(o, 's', true);
     if (pl.age > 1 && r.g > 800 && r.f < 600) trade(o, 'f', true);
+    // v0.6f: chýba drevo na vojsko a domy – predá prebytok jedla a za zlato kúpi drevo
+    if (pl.age > 1 && r.w < 250) {
+      if (r.f > 1500) trade(o, 'f', false);
+      if (r.g > buyPrice(o, 'w') + 150) trade(o, 'w', true);
+    }
   }
 }
 

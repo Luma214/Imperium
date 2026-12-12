@@ -1,5 +1,5 @@
 // ===== Imperium: Zrod Ríše – dáta hry (ceny, budovy, suroviny, tituly) =====
-const VERZIA = '0.6e';
+const VERZIA = '0.6f';
 
 // Izometrická dlaždica 2:1
 const TW = 64, TH = 32;
@@ -16,12 +16,19 @@ const KINGDOMS = ['Britská ríša', 'Francúzske kráľovstvo', 'Španielska ko
 // E2 hospodárstvo: q = osadníci v rade centra, gap = pri koľkých voľných miestach stavia dom, par = stavby naraz (okrem domu),
 // bld = koľko osadníkov stavia, move = koľkých presunie na inú prácu za jedno rozhodnutie
 // E3 prieskumník: trs = najvyšší stupeň pokladu, ktorý skúsi, ret = pri koľkých % životov ustúpi
+// v0.6f vojsko bota: army = najviac vojska (obyvatelia), wave = prvá vlna (každá ďalšia +2), atk = najskorší útok (min),
+// brk/stb/tow = kasárne/stajne/veže, bell = zvon, mix = jednotky podľa toho, čo videl, wret = ranený ustúpi pod (podiel životov), mq = rad v budove
 const DIFF = [
-  { name: 'Najľahší', think: 4,   vil: 15, hunt: 0, pen: 0, techs: 0, mtech: 0, trade: 0, ageVil: 14, ageMin: 25, q: 1, gap: 0, par: 1, bld: 1, move: 1, trs: 1, ret: .5 },
-  { name: 'Ľahký',    think: 3,   vil: 25, hunt: 1, pen: 0, techs: 2, mtech: 1, trade: 0, ageVil: 18, ageMin: 16, q: 1, gap: 2, par: 1, bld: 1, move: 1, trs: 2, ret: .45 },
-  { name: 'Stredný',  think: 2,   vil: 40, hunt: 1, pen: 1, techs: 6, mtech: 2, trade: 0, ageVil: 20, ageMin: 11, q: 2, gap: 3, par: 1, bld: 2, move: 2, trs: 3, ret: .4 },
-  { name: 'Ťažký',    think: 1.5, vil: 60, hunt: 1, pen: 1, techs: 9, mtech: 3, trade: 1, ageVil: 20, ageMin: 8,  q: 2, gap: 4, par: 2, bld: 2, move: 2, trs: 4, ret: .35 },
-  { name: 'Najťažší', think: 1,   vil: 99, hunt: 1, pen: 1, techs: 9, mtech: 3, trade: 1, ageVil: 20, ageMin: 6,  q: 3, gap: 5, par: 2, bld: 3, move: 3, trs: 4, ret: .3 }
+  { name: 'Najľahší', think: 4,   vil: 15, hunt: 0, pen: 0, techs: 0, mtech: 0, trade: 0, ageVil: 14, ageMin: 25, q: 1, gap: 0, par: 1, bld: 1, move: 1, trs: 1, ret: .5,
+    army: 6,  wave: 4,  atk: 24, brk: 1, stb: 0, tow: 0, bell: 0, mix: 0, wret: 0,   mq: 1 },
+  { name: 'Ľahký',    think: 3,   vil: 25, hunt: 1, pen: 0, techs: 2, mtech: 1, trade: 0, ageVil: 18, ageMin: 16, q: 1, gap: 2, par: 1, bld: 1, move: 1, trs: 2, ret: .45,
+    army: 12, wave: 6,  atk: 18, brk: 1, stb: 0, tow: 0, bell: 1, mix: 0, wret: 0,   mq: 1 },
+  { name: 'Stredný',  think: 2,   vil: 40, hunt: 1, pen: 1, techs: 6, mtech: 2, trade: 0, ageVil: 20, ageMin: 11, q: 2, gap: 3, par: 1, bld: 2, move: 2, trs: 3, ret: .4,
+    army: 20, wave: 10, atk: 14, brk: 1, stb: 1, tow: 1, bell: 1, mix: 1, wret: .3,  mq: 2 },
+  { name: 'Ťažký',    think: 1.5, vil: 60, hunt: 1, pen: 1, techs: 9, mtech: 3, trade: 1, ageVil: 20, ageMin: 8,  q: 2, gap: 4, par: 2, bld: 2, move: 2, trs: 4, ret: .35,
+    army: 30, wave: 14, atk: 12, brk: 2, stb: 1, tow: 2, bell: 1, mix: 1, wret: .35, mq: 2 },
+  { name: 'Najťažší', think: 1,   vil: 99, hunt: 1, pen: 1, techs: 9, mtech: 3, trade: 1, ageVil: 20, ageMin: 6,  q: 3, gap: 5, par: 2, bld: 3, move: 3, trs: 4, ret: .3,
+    army: 40, wave: 18, atk: 10, brk: 2, stb: 1, tow: 3, bell: 1, mix: 1, wret: .4,  mq: 3 }
 ];
 
 // Suroviny
@@ -150,6 +157,7 @@ const UNIT = {
 const ARROW = { dmg: 8, rof: 2 };
 // zvon: osadníci do 40 políčok bežia do centra, v centre najviac 10, každý pridá 1 šíp
 const BELL = { max: 10, r: 40 };
+const HEAL = { r: 10, rate: 1.5 };   // v0.6f: vojaci v pokoji pri vlastnom centre mesta sa liečia
 const REPAIR = 2;   // oprava trvá 2× dlhšie ako stavba, je zadarmo
 const UQ_MAX = 5;   // rad v kasárňach a stajniach
 const isVil = u => !u.k;                       // osadník nemá druh
