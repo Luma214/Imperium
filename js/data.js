@@ -1,5 +1,5 @@
 // ===== Imperium: Zrod Ríše – dáta hry (ceny, budovy, suroviny, tituly) =====
-const VERZIA = '0.6c';
+const VERZIA = '0.6d';
 
 // Izometrická dlaždica 2:1
 const TW = 64, TH = 32;
@@ -53,8 +53,8 @@ const FLOAT_N = 5;     // po koľkých kusoch vyletí „+5“ nad hlavou
 
 // Budovy. s = veľkosť v dlaždiciach, w = šírka obrázka voči základni, hp = životy (v0.6c)
 const BLD = {
-  tc:       { name: 'Centrum mesta', s: 3, hp: 3000, cost: { w: 275, s: 100 }, time: 60, imgs: ['towncenter'], icon: 'ic_tc', pop: 10, drop: true, w: 1.12,
-              desc: 'Trénuje osadníkov a prijíma suroviny. +10 obyvateľov.' },
+  tc:       { name: 'Centrum mesta', s: 3, hp: 3000, arrows: 3, range: 7, cost: { w: 275, s: 100 }, time: 60, imgs: ['towncenter'], icon: 'ic_tc', pop: 10, drop: true, w: 1.12,
+              desc: 'Trénuje osadníkov, strieľa na nepriateľov. +10 obyvateľov.' },
   house:    { name: 'Dom', s: 2, hp: 800, cost: { w: 30 }, time: 10, imgs: ['house1', 'house2'], icon: 'ic_house', pop: 5, w: 1.1,
               desc: '+5 obyvateľov.' },
   farm:     { name: 'Farma', s: 3, hp: 1000, cost: { w: 150 }, time: 20, imgs: ['farm'], icon: 'ic_farm', walk: true, w: 1.05, slots: 5,
@@ -71,7 +71,8 @@ const BLD = {
               desc: 'Trénuje jazdcov.' },
   market:   { name: 'Trh', s: 3, hp: 1500, cost: { w: 350 }, time: 45, imgs: ['market'], icon: 'market', w: 1.1,
               desc: 'Výmena surovín za zlato a hospodárske vylepšenia.' },
-  tower_wood:  { name: 'Drevená veža', s: 1, hp: 1000, age: 2, lock: 'v0.6d', imgs: ['tower_wood'], w: 1.3 },
+  tower_wood:  { name: 'Drevená veža', s: 1, hp: 1000, age: 2, cost: { w: 100 }, time: 30, imgs: ['tower_wood'], icon: 'tower_wood', w: 1.3, arrows: 2, range: 7, los: 9,
+                 desc: 'Strieľa na nepriateľov do 7 políčok.' },
   tower_stone: { name: 'Kamenná veža', s: 2, hp: 2000, lock: 'v0.8', imgs: ['tower_stone'], w: 0.8 }
 };
 // Veľkosti mapy (dlaždice na stranu)
@@ -136,6 +137,10 @@ const UNIT = {
             dmg: 18, range: 1.2, rof: 1.5, bonus: { archer: 2, vil: 2 }, h: 62, dead: 84,
             pose: { stand: [1, .55], walk: [1, .6], attack: [.9, .6] }, desc: 'Rýchly, silný proti lukostrelcom a osadníkom.' }
 };
+// obrana (v0.6d): budovy s „arrows“ strieľajú šípy (každý 8 poškodenia raz za 2 s) na nepriateľov v dostrele „range“
+const ARROW = { dmg: 8, rof: 2 };
+// zvon: osadníci do 40 políčok bežia do centra, v centre najviac 10, každý pridá 1 šíp
+const BELL = { max: 10, r: 40 };
 const REPAIR = 2;   // oprava trvá 2× dlhšie ako stavba, je zadarmo
 const UQ_MAX = 5;   // rad v kasárňach a stajniach
 const isVil = u => !u.k;                       // osadník nemá druh

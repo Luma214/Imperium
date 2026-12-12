@@ -174,6 +174,8 @@ function taskTxt(u) {
   if (u.task === 'move') return isMil(u) ? 'Pochoduje' : 'Ide';
   return isMil(u) ? 'Stojí' : 'Nečinný';
 }
+// zvon: poplach / späť do práce
+const bellBtn = () => plOf(0).bell ? ['bell', icon('ic_bell'), 'Do práce', 'koniec poplachu', 'on'] : ['bell', icon('ic_bell'), 'Zvon', 'osadníci do centra'];
 function barHtml(p, col) { return `<div class="pb"><i style="width:${CL(p, 0, 1) * 100}%;${col ? 'background:' + col : ''}"></i></div>`; }
 
 function drawPanel() {
@@ -184,7 +186,8 @@ function drawPanel() {
     info = `<img class="por" src="assets/ic_tc.png"><div class="pt"><b>${PROFILE_NAME()} · ${AGES[plOf(0).age]}</b><small>Ťukni na osadníka a potom na strom, kameň, zlato alebo kríky. Dvojité ťuknutie = všetci na obrazovke.</small></div>`;
     acts = [['idle', icon('ic_vil'), 'Nečinný', idle ? idle + '×' : '–'], ['all', icon('ic_vil'), 'Všetci', 'osadníci'], ['exp', icon('ic_exp'), 'Prieskumník', 'ukáž'], ['home', icon('ic_tc'), 'Centrum', 'ukáž']];
     if (army) acts.splice(2, 0, ['army', icon('ic_pike'), 'Vojsko', army + '×']);
-    sig += (idle > 0) + '' + (army > 0);
+    acts.push(bellBtn());
+    sig += (idle > 0) + '' + (army > 0) + (plOf(0).bell ? 'B' : '');
   } else if (st.k === 'place') {
     const d = BLD[UI.place.type], ok = canPlace(UI.place.type, UI.place.x, UI.place.y);
     info = `<img class="por" src="assets/${bldIcon(UI.place.type)}.png"><div class="pt"><b>${d.name}</b><small>${costHtml(d.cost)} · ${ok ? 'Miesto je voľné' : '<span class=no>Tu sa nedá stavať</span>'}</small></div>`;
@@ -242,10 +245,10 @@ function drawPanel() {
     let sub = mine ? d.desc : S.pl[b.o].name, extra = '';
     if (b.done < 1) { sub = `Stavia sa ${Math.floor(b.done * 100)} %`; extra = barHtml(b.done); if (mine) acts = [['cancelb', '✕', 'Zrušiť stavbu', '']]; }
     else if (b.type === 'tc') {
-      sub = `Obyvatelia ${pop(b.o)}/${cap(b.o)}` + (b.q ? ` · v rade ${b.q}` + (b.wait ? ' · <span class=no>málo miesta!</span>' : '') : '');
+      sub = `Obyvatelia ${pop(b.o)}/${cap(b.o)} · šípy ${arrowsOf(b)}` + (garIn(b) ? ` · v centre ${garIn(b)}/${BELL.max}` : '') + (b.q ? ` · v rade ${b.q}` + (b.wait ? ' · <span class=no>málo miesta!</span>' : '') : '');
       if (b.q) extra = barHtml(b.qt / VIL.time, '#7fd35a');
       if (mine) acts = [['train', icon('ic_vil'), 'Osadník', costHtml(VIL.cost), canPay(0, VIL.cost) ? '' : 'poor']].concat(b.q ? [['untrain', '✕', 'Zrušiť', 'posledného']] : [])
-        .concat([['rally', '⚑', 'Zhromaždisko', b.rally ? 'zmeniť' : 'nastaviť']])
+        .concat([['rally', '⚑', 'Zhromaždisko', b.rally ? 'zmeniť' : 'nastaviť'], bellBtn()])
         .concat(b.rs === 'age' ? [['xtech', '✕', 'Zrušiť postup', '']] : AGE_UP[plOf(0).age + 1] ? [['age', '⬆', AGES[plOf(0).age + 1], costHtml(AGE_UP[plOf(0).age + 1].cost), canPay(0, AGE_UP[plOf(0).age + 1].cost) && !S.blds.some(x => x.o === 0 && x.rs === 'age') ? '' : 'poor']] : []);
       if (b.rs === 'age') { sub += ` · postup: ${AGES[plOf(0).age + 1]} ${Math.floor(b.rt / AGE_UP[plOf(0).age + 1].time * 100)} %`; extra = barHtml(b.rt / AGE_UP[plOf(0).age + 1].time, '#5ab0f2'); }
     } else if (b.type === 'market') {
@@ -274,7 +277,8 @@ function drawPanel() {
       if (mine) acts = d.trains.map(k => ['tu:' + k, icon(UNIT[k].icon), UNIT[k].name, costHtml(UNIT[k].cost), canPay(0, UNIT[k].cost) ? '' : 'poor'])
         .concat(uq.length ? [['untu', '✕', 'Zrušiť', 'poslednú']] : [])
         .concat([['rally', '⚑', 'Zhromaždisko', b.rally ? 'zmeniť' : 'nastaviť']]);
-    } else if (b.type === 'farm') sub = `Obrábajú ${workers(b).length}/${d.slots} · ` + d.desc;
+    } else if (d.arrows) sub = `${d.desc} · šípy ${d.arrows}`;
+    else if (b.type === 'farm') sub = `Obrábajú ${workers(b).length}/${d.slots} · ` + d.desc;
     else if (b.type === 'mill' && mine) {
       const n = S.blds.filter(x => x.o === 0 && x.type === 'mill' && x.done >= 1).length, w = Math.floor(plOf(0).res.p || 0);
       sub = `Pšenica na sklade ${w} · ${w > 0 ? `mlyny (${n}) melú ${n * d.grind}/s na chlieb` : 'čaká na pšenicu z fariem'}`;
@@ -310,6 +314,10 @@ $('pact').addEventListener('click', e => {
     selectUnits(all); let x = 0, y = 0; all.forEach(u => { x += u.x; y += u.y; }); centerCam(x / all.length, y / all.length); msg('Vybrané vojsko: ' + all.length);
   }
   else if (a === 'rallyx') UI.rally = 0;
+  else if (a === 'bell') {
+    if (plOf(0).bell) { releaseBell(0); msg('Koniec poplachu – osadníci sa vracajú do práce'); }
+    else { const r = ringBell(0); msg(r || '🔔 Poplach! Osadníci bežia do centra mesta'); }
+  }
   else if (a === 'stop') us.forEach(setIdle);
   else if (a === 'desel') selectObj(null);
   else if (a === 'train') { const r = train(0, o); msg(r || 'Osadník sa pripravuje'); }

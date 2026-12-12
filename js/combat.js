@@ -32,7 +32,7 @@ let alarmT = -99;
 function alarm(o, from) {
   if (o !== 0 || !from || from.o === undefined || from.o < 0 || from.o === 0) return;
   if (S.time - alarmT < 20) return;
-  alarmT = S.time; msg('⚔ Útok! ' + S.pl[from.o].name + ' napadol tvoje mesto');
+  alarmT = S.time; msg('⚔ Útok na tvoje mesto! (' + S.pl[from.o].name + ')');
 }
 
 // ---------- budovy: poškodenie a zničenie ----------
@@ -137,4 +137,68 @@ function repairStep(u, dt) {
     u.working = true; face(u, b.x + s / 2, b.y + s / 2);
     b.dmg = Math.max(0, b.dmg - bldMax(b) / (BLD[b.type].time * REPAIR) * dt);
   }
+}
+
+// ===== Obrana (v0.6d): centrum a veža strieľajú, zvon =====
+const garIn = b => S.units.reduce((a, u) => a + (u.gar === b.id ? 1 : 0), 0);
+const arrowsOf = b => BLD[b.type].arrows + (b.type === 'tc' ? garIn(b) : 0);
+function upDefense(dt) {
+  for (const b of S.blds) {
+    const d = BLD[b.type]; if (!d.arrows || b.done < 1) continue;
+    b.at = Math.min(ARROW.rof, (b.at || 0) + dt); if (b.at < ARROW.rof) continue;
+    const s = d.s, foes = S.units.filter(v => v.o !== b.o && v.o >= 0 && !v.down && !v.gar && rectDist(v, b.x, b.y, s) <= d.range);
+    if (!foes.length) continue;   // nabité – vystrelí hneď, keď niekto príde
+    b.at = 0;
+    // vojaci majú prednosť, potom najbližší
+    foes.sort((p, q) => (isMil(q) - isMil(p)) || rectDist(p, b.x, b.y, s) - rectDist(q, b.x, b.y, s));
+    for (let i = arrowsOf(b); i > 0; i--) { const v = foes.find(alive); if (!v) break; damageUnit(v, ARROW.dmg, b); }
+  }
+}
+// zvon: najbližší osadníci bežia do centra (v každom najviac 10), ostatní pracujú ďalej
+function ringBell(o) {
+  const tcs = S.blds.filter(b => b.o === o && b.type === 'tc' && b.done >= 1);
+  if (!tcs.length) return 'Nemáš centrum mesta';
+  const room = new Map(tcs.map(b => [b.id, BELL.max - garIn(b) - S.units.filter(u => u.task === 'garrison' && u.tgt === b.id).length]));
+  const dTc = (u, b) => D(u.x, u.y, b.x + 1.5, b.y + 1.5);
+  const vs = S.units.filter(u => u.o === o && isVil(u) && !u.gar && u.task !== 'garrison')
+    .map(u => [Math.min(...tcs.map(b => dTc(u, b))), u]).filter(a => a[0] <= BELL.r).sort((a, b) => a[0] - b[0]);
+  let n = 0;
+  for (const [, u] of vs) {
+    const b = tcs.filter(b => room.get(b.id) > 0).sort((p, q) => dTc(u, p) - dTc(u, q))[0]; if (!b) break;
+    room.set(b.id, room.get(b.id) - 1);
+    u.bell = { task: u.task, tgt: u.tgt, ck: u.ck };
+    u.task = 'garrison'; u.tgt = b.id; u.path = null; u.pk = null; u.gk = null; u.fail = 0; n++;
+  }
+  S.pl[o].bell = 1;
+  return n ? '' : 'Žiadni osadníci nablízku';
+}
+function garStep(u, dt) {
+  const b = BYID.get(u.tgt);
+  if (!b || b.type !== 'tc' || b.o !== u.o) { backToWork(u); return; }
+  const r = goNear(u, 'g' + b.id, b.x, b.y, 3, false, () => pathToBld(u, b), dt);
+  if (r === -1) { backToWork(u); return; }
+  if (r === 1) {
+    if (garIn(b) >= BELL.max) { backToWork(u); return; }
+    u.gar = b.id; u.task = 'gar'; u.path = null; u.pk = null;
+  }
+}
+// späť k práci, ktorú robil pred zvonom
+function backToWork(u) {
+  const w = u.bell; u.bell = null; u.gar = 0; u.path = null; u.pk = null; u.gk = null; u.fail = 0;
+  if (w && (w.task === 'gather' || w.task === 'build' || w.task === 'repair') && BYID.has(w.tgt)) { u.task = w.task; u.tgt = w.tgt; u.ck = w.ck; }
+  else setIdle(u);
+}
+// vyjsť z centra (pri zrušení poplachu alebo keď centrum padne)
+function unGar(u, b) {
+  const f = nearFree(b.x + 1, b.y + 3) || nearFree(Math.floor(u.x), Math.floor(u.y));
+  if (f) { u.x = f[0] + R(.2, .8); u.y = f[1] + R(.2, .8); }
+  backToWork(u);
+}
+function ejectAll(b) { for (const u of S.units) { if (u.gar === b.id) unGar(u, b); else if (u.task === 'garrison' && u.tgt === b.id) backToWork(u); } }
+function releaseBell(o) {
+  for (const u of S.units) if (u.o === o && (u.gar || u.task === 'garrison')) {
+    const b = BYID.get(u.gar || u.tgt);
+    if (u.gar && b) unGar(u, b); else backToWork(u);
+  }
+  S.pl[o].bell = 0;
 }
