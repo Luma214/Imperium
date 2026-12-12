@@ -53,6 +53,7 @@ function bot(o) {
 
   // ---- 4b. trh, vylepšenia, postup do veku ----
   botMarket(o, pl, df, my, tc, ready);
+  botMilTech(o, pl, df);
 
   // ---- 5. ohrada: chová ovce, keď je jedla nazvyš ----
   const pen = pens.find(b => b.done >= 1);
@@ -214,7 +215,9 @@ function canBeat(u, gs) {
 }
 
 // ---------- E4: trh, vylepšenia, postup do veku ----------
-const TECH_FOR = { hunt: 'dogs', berry: 'basket', tree: 'saw', gold: 'placer', stone: 'chisel' };
+// práca → vylepšenia na trhu (najprv vek 1, potom vek 2)
+const TECH_FOR = { hunt: ['dogs'], berry: ['basket'], tree: ['saw', 'gangsaw'], gold: ['placer', 'shafts'], stone: ['chisel'], iron: ['carts'], farm: ['drill'] };
+const nextTech = (o, rk) => TECH_FOR[rk].find(id => !techDone(o, id) && plOf(o).age >= TECH[id].age);
 function botMarket(o, pl, df, my, tc, ready) {
   const r = pl.res;
   const mk = S.blds.find(b => b.o === o && b.type === 'market' && b.done >= 1);
@@ -229,7 +232,7 @@ function botMarket(o, pl, df, my, tc, ready) {
   }
   if (!mk) return;
   // vylepšenie podľa toho, na čom robí najviac ľudí
-  const done = Object.keys(pl.tech).filter(id => pl.tech[id] === 1).length;
+  const done = Object.keys(pl.tech).filter(id => pl.tech[id] === 1 && TECH[id] && TECH[id].b === 'market').length;
   if (!mk.rs && done < df.techs) {
     const cnt = {};
     for (const u of my) if (u.task === 'gather') {
@@ -237,11 +240,11 @@ function botMarket(o, pl, df, my, tc, ready) {
       const rk = t.t ? NODE[t.t].rate : t.an ? ANIMAL[t.an].rate : 'farm';
       cnt[rk] = (cnt[rk] || 0) + 1;
     }
-    const order = Object.keys(TECH_FOR).filter(rk => (cnt[rk] || 0) >= 3 && !techDone(o, TECH_FOR[rk])).sort((a, b) => cnt[b] - cnt[a]);
+    const order = Object.keys(TECH_FOR).filter(rk => (cnt[rk] || 0) >= 3 && nextTech(o, rk)).sort((a, b) => cnt[b] - cnt[a]);
     const keep = ready && !aging ? AGE_UP[pl.age + 1].cost.f : VIL.cost.f;   // jedlo na vek / na osadníka necháva
     for (const rk of order) {
-      const c = TECH[TECH_FOR[rk]].cost;
-      if ((r.f || 0) - (c.f || 0) >= keep && (r.w || 0) - (c.w || 0) >= 50 && canPay(o, c)) { startTech(o, mk, TECH_FOR[rk]); break; }
+      const id = nextTech(o, rk), c = TECH[id].cost;
+      if ((r.f || 0) - (c.f || 0) >= keep && (r.w || 0) - (c.w || 0) >= 50 && canPay(o, c)) { startTech(o, mk, id); break; }
     }
   }
   // obchod (Ťažký a Najťažší): prebytky premení na to, čo chýba
@@ -249,5 +252,22 @@ function botMarket(o, pl, df, my, tc, ready) {
     if (r.w > 1200) trade(o, 'w', false);
     if (r.s < 60 && r.g > buyPrice(o, 's') + 200) trade(o, 's', true);
     if (pl.age > 1 && r.g > 800 && r.f < 600) trade(o, 'f', true);
+  }
+}
+
+// ---------- v0.6e: vylepšenia v kasárňach a stajniach (počet podľa obtiažnosti – mtech) ----------
+// najprv pre druh jednotky, ktorého má najviac; jedlo si necháva na osadníka
+function botMilTech(o, pl, df) {
+  if (!df.mtech || pl.age < 2) return;
+  const done = Object.keys(pl.tech).filter(id => pl.tech[id] === 1 && TECH[id] && TECH[id].u).length;
+  if (done >= df.mtech) return;
+  const cnt = {}; for (const u of S.units) if (u.o === o && isMil(u)) cnt[u.k] = (cnt[u.k] || 0) + 1;
+  const ids = Object.keys(TECH).filter(id => TECH[id].u && !techDone(o, id) && !techBusy(o, id))
+    .sort((a, b) => (cnt[Object.keys(TECH[b].u)[0]] || 0) - (cnt[Object.keys(TECH[a].u)[0]] || 0));
+  for (const id of ids) {
+    const b = S.blds.find(x => x.o === o && x.type === TECH[id].b && x.done >= 1 && !x.rs);
+    if (!b) continue;
+    const c = TECH[id].cost;
+    if ((pl.res.f || 0) - (c.f || 0) >= VIL.cost.f && canPay(o, c)) { startTech(o, b, id); return; }
   }
 }

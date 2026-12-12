@@ -110,7 +110,7 @@ function milStep(u, dt) {
     if (!u.path.length) { u.task = 'idle'; u.path = null; u.hx = u.x; u.hy = u.y; u.scan = 0; }
     return;
   }
-  if (u.task === 'attack') { fight(u, d, dt); return; }
+  if (u.task === 'attack') { fight(u, uStat(u.o, u.k), dt); return; }
   u.task = 'idle';
   if (u.hx == null) { u.hx = u.x; u.hy = u.y; }
   u.scan = (u.scan || 0) - dt;

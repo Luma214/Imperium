@@ -103,7 +103,7 @@ function drawMil(u, selected) {
   // malý pásik farby hráča nad hlavou nepriateľa nie je treba – tunika je prefarbená
   const hw = u.k === 'cav' ? 22 : 13;
   HIT.push({ o: u, x0: sx - hw, y0: sy - d.h - 4, x1: sx + hw, y1: sy + 5, unit: 1 });
-  if (selected || u.hp < d.hp) bar(sx, sy - d.h - 9, u.k === 'cav' ? 30 : 22, u.hp / d.hp, u.o === 0 ? '#7fd35a' : '#d84a3a');
+  if (selected || u.hp < maxHp(u)) bar(sx, sy - d.h - 9, u.k === 'cav' ? 30 : 22, u.hp / maxHp(u), u.o === 0 ? '#7fd35a' : '#d84a3a');
 }
 function drawUnit(u, selected) {
   if (u.k === 'exp') return drawExp(u, selected);

@@ -2,6 +2,14 @@
 const plOf = o => { const p = S.pl[o]; if (!p.tech) p.tech = {}; if (!p.mkt) p.mkt = { f: 100, w: 100, s: 100, i: 100 }; if (p.mkt.i == null) p.mkt.i = 100; if (p.res.i == null) p.res.i = 0; if (!p.age) p.age = 1; return p; };
 // násobok rýchlosti zberu podľa vylepšení
 function gMul(o, rate) { const t = plOf(o).tech; let m = 1; for (const id in t) if (t[id] === 1 && TECH[id].eff[rate]) m += TECH[id].eff[rate]; return m; }
+// jednotka po vylepšeniach (kasárne, stajne): životy a útok × násobok; výsledok sa pamätá podľa násobku
+function uMul(o, k) { const t = plOf(o).tech; let m = 1; for (const id in t) if (t[id] === 1 && TECH[id] && TECH[id].u && TECH[id].u[k]) m += TECH[id].u[k]; return m; }
+const UST = new Map();
+function uStat(o, k) {
+  const m = uMul(o, k), key = k + ':' + m; let st = UST.get(key);
+  if (!st) { const d = UNIT[k]; st = Object.assign({}, d, { hp: Math.round(d.hp * m), dmg: d.dmg * m }); UST.set(key, st); }
+  return st;
+}
 const techDone = (o, id) => plOf(o).tech[id] === 1;
 const techBusy = (o, id) => S.blds.some(b => b.o === o && b.rs === id);
 function startTech(o, b, id) {
@@ -29,7 +37,12 @@ function upTech(dt) {
     b.rt += dt;
     if (b.rt < time) continue;
     if (b.rs === 'age') { p.age++; ev('age', { o: b.o, age: p.age }); if (b.o === 0) msg('🎉 ' + AGES[p.age] + '!'); else if (window.msg) msg(p.name + ' postúpil do: ' + AGES[p.age]); }
-    else { p.tech[b.rs] = 1; ev('tech', { o: b.o, id: b.rs }); if (b.o === 0) msg('Vylepšenie hotové: ' + TECH[b.rs].name); }
+    else {
+      const d = TECH[b.rs], hurt = [];
+      if (d.u) for (const u of S.units) if (u.o === b.o && d.u[u.k]) hurt.push([u, maxHp(u)]);
+      p.tech[b.rs] = 1;
+      for (const [u, old] of hurt) u.hp = u.hp * maxHp(u) / old;   // ranení si zachovajú pomer životov
+      ev('tech', { o: b.o, id: b.rs }); if (b.o === 0) msg('Vylepšenie hotové: ' + TECH[b.rs].name); }
     b.rs = null; b.rt = 0;
   }
   // ceny na trhu sa pomaly vracajú k základu

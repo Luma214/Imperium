@@ -1,5 +1,5 @@
 // ===== Imperium: Zrod Ríše – dáta hry (ceny, budovy, suroviny, tituly) =====
-const VERZIA = '0.6d';
+const VERZIA = '0.6e';
 
 // Izometrická dlaždica 2:1
 const TW = 64, TH = 32;
@@ -12,16 +12,16 @@ const KINGDOMS = ['Britská ríša', 'Francúzske kráľovstvo', 'Španielska ko
   'Ruské cárstvo', 'Osmanská ríša', 'Švédske kráľovstvo', 'Talianske štáty', 'Maltézsky rád', 'Aztécka ríša', 'Inkská ríša', 'Irokézsky spolok',
   'Lakotský národ', 'Čínska ríša', 'Japonský šógunát', 'Mughalská ríša', 'Etiópska ríša', 'Hauská ríša', 'Mexická republika', 'Spojené štáty'];
 // Obtiažnosti bota. think = ako často rozhoduje (s), vil = najviac osadníkov, hunt = loví, pen = ohrada,
-// techs = koľko vylepšení, trade = obchoduje na trhu, ageVil = s koľkými osadníkmi ide do veku 2, ageMin = najskôr v minúte
+// techs = koľko vylepšení na trhu, mtech = koľko vylepšení v kasárňach/stajniach, trade = obchoduje na trhu, ageVil = s koľkými osadníkmi ide do veku 2, ageMin = najskôr v minúte
 // E2 hospodárstvo: q = osadníci v rade centra, gap = pri koľkých voľných miestach stavia dom, par = stavby naraz (okrem domu),
 // bld = koľko osadníkov stavia, move = koľkých presunie na inú prácu za jedno rozhodnutie
 // E3 prieskumník: trs = najvyšší stupeň pokladu, ktorý skúsi, ret = pri koľkých % životov ustúpi
 const DIFF = [
-  { name: 'Najľahší', think: 4,   vil: 15, hunt: 0, pen: 0, techs: 0, trade: 0, ageVil: 14, ageMin: 25, q: 1, gap: 0, par: 1, bld: 1, move: 1, trs: 1, ret: .5 },
-  { name: 'Ľahký',    think: 3,   vil: 25, hunt: 1, pen: 0, techs: 2, trade: 0, ageVil: 18, ageMin: 16, q: 1, gap: 2, par: 1, bld: 1, move: 1, trs: 2, ret: .45 },
-  { name: 'Stredný',  think: 2,   vil: 40, hunt: 1, pen: 1, techs: 5, trade: 0, ageVil: 20, ageMin: 11, q: 2, gap: 3, par: 1, bld: 2, move: 2, trs: 3, ret: .4 },
-  { name: 'Ťažký',    think: 1.5, vil: 60, hunt: 1, pen: 1, techs: 5, trade: 1, ageVil: 20, ageMin: 8,  q: 2, gap: 4, par: 2, bld: 2, move: 2, trs: 4, ret: .35 },
-  { name: 'Najťažší', think: 1,   vil: 99, hunt: 1, pen: 1, techs: 5, trade: 1, ageVil: 20, ageMin: 6,  q: 3, gap: 5, par: 2, bld: 3, move: 3, trs: 4, ret: .3 }
+  { name: 'Najľahší', think: 4,   vil: 15, hunt: 0, pen: 0, techs: 0, mtech: 0, trade: 0, ageVil: 14, ageMin: 25, q: 1, gap: 0, par: 1, bld: 1, move: 1, trs: 1, ret: .5 },
+  { name: 'Ľahký',    think: 3,   vil: 25, hunt: 1, pen: 0, techs: 2, mtech: 1, trade: 0, ageVil: 18, ageMin: 16, q: 1, gap: 2, par: 1, bld: 1, move: 1, trs: 2, ret: .45 },
+  { name: 'Stredný',  think: 2,   vil: 40, hunt: 1, pen: 1, techs: 6, mtech: 2, trade: 0, ageVil: 20, ageMin: 11, q: 2, gap: 3, par: 1, bld: 2, move: 2, trs: 3, ret: .4 },
+  { name: 'Ťažký',    think: 1.5, vil: 60, hunt: 1, pen: 1, techs: 9, mtech: 3, trade: 1, ageVil: 20, ageMin: 8,  q: 2, gap: 4, par: 2, bld: 2, move: 2, trs: 4, ret: .35 },
+  { name: 'Najťažší', think: 1,   vil: 99, hunt: 1, pen: 1, techs: 9, mtech: 3, trade: 1, ageVil: 20, ageMin: 6,  q: 3, gap: 5, par: 2, bld: 3, move: 3, trs: 4, ret: .3 }
 ];
 
 // Suroviny
@@ -109,7 +109,16 @@ const TECH = {
   saw:    { name: 'Rámová píla',      b: 'market', age: 1, cost: { f: 150, w: 150 }, time: 30, eff: { tree: .1 }, desc: 'Rúbanie dreva +10 %' },
   placer: { name: 'Ryžovanie zlata',  b: 'market', age: 1, cost: { f: 150, w: 150 }, time: 30, eff: { gold: .1 }, desc: 'Ťažba zlata +10 %' },
   chisel: { name: 'Kamenárske dláta', b: 'market', age: 1, cost: { f: 150, w: 150 }, time: 30, eff: { stone: .1 }, desc: 'Ťažba kameňa +10 %' },
-  basket: { name: 'Zberačské koše',   b: 'market', age: 1, cost: { w: 100, g: 50 },  time: 25, eff: { berry: .1 }, desc: 'Zber bobúľ +10 %' }
+  basket: { name: 'Zberačské koše',   b: 'market', age: 1, cost: { w: 100, g: 50 },  time: 25, eff: { berry: .1 }, desc: 'Zber bobúľ +10 %' },
+  // v0.6e – Koloniálny vek: trh +20 %
+  gangsaw: { name: 'Gátrová píla',     b: 'market', age: 2, cost: { f: 250, w: 250 }, time: 40, eff: { tree: .2 },  desc: 'Rúbanie dreva +20 %' },
+  shafts:  { name: 'Hlbinné šachty',   b: 'market', age: 2, cost: { f: 250, w: 250 }, time: 40, eff: { gold: .2 },  desc: 'Ťažba zlata +20 %' },
+  carts:   { name: 'Banské vozíky',    b: 'market', age: 2, cost: { f: 250, w: 250 }, time: 40, eff: { iron: .2 },  desc: 'Ťažba železa +20 %' },
+  drill:   { name: 'Sejačka',          b: 'market', age: 2, cost: { w: 300, g: 150 }, time: 40, eff: { farm: .2 },  desc: 'Farmy +20 % pšenice' },
+  // v0.6e – kasárne a stajne: u = o koľko viac životov aj útoku má jednotka (0.2 = +20 %)
+  vetpike:   { name: 'Veteránski pešiaci',      b: 'barracks', age: 2, cost: { f: 200, g: 100 }, time: 40, eff: {}, u: { pike: .2 },   desc: 'Pešiaci +20 % životy a útok' },
+  vetarcher: { name: 'Veteránski lukostrelci',  b: 'barracks', age: 2, cost: { f: 200, g: 100 }, time: 40, eff: {}, u: { archer: .2 }, desc: 'Lukostrelci +20 % životy a útok' },
+  vetcav:    { name: 'Veteránska jazda',        b: 'stable',   age: 2, cost: { f: 250, g: 150 }, time: 45, eff: {}, u: { cav: .2 },    desc: 'Jazdci +20 % životy a útok' }
 };
 // Trh: cena za 100 kusov v zlate. Nákup zdraží, predaj zlacní, ceny sa pomaly vracajú k 100.
 const MARKET = { base: 100, step: 5, sell: .7, min: 30, max: 400, back: .5 };

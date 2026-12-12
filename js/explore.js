@@ -71,7 +71,7 @@ function takeTreasure(u, t) {
 }
 
 // ---------- životy a boj ----------
-const maxHp = u => u.k === 'exp' ? EXP.hp : u.k ? UNIT[u.k].hp : VIL.hp;
+const maxHp = u => u.k === 'exp' ? EXP.hp : u.k ? uStat(u.o, u.k).hp : VIL.hp;
 const losOf = u => u.k === 'exp' ? EXP.los : u.k ? UNIT[u.k].los : LOS.vil;
 function damageUnit(u, dmg, from) {
   if (u.down || u.gar || !BYID.has(u.id)) return;

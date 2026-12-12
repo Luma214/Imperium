@@ -72,7 +72,7 @@ function addUnit(o, x, y) {
 }
 
 function addMil(o, k, x, y) {
-  const u = addUnit(o, x, y); u.k = k; u.hp = UNIT[k].hp; delete u.carry; delete u.ck;
+  const u = addUnit(o, x, y); u.k = k; u.hp = maxHp(u); delete u.carry; delete u.ck;
   return u;
 }
 // najbližšie voľné políčko (špirála)

@@ -202,9 +202,9 @@ function drawPanel() {
       const c = {}; for (const u of mils) c[u.k] = (c[u.k] || 0) + 1;
       if (mils.length === 1) {
         const u = mils[0], d = UNIT[u.k];
-        info = `<img class="por" src="assets/${d.icon}.png"><div class="pt"><b>${d.name}</b><small>${taskTxt(u)} · životy ${Math.ceil(u.hp)}/${d.hp} · ${d.desc}</small>${barHtml(u.hp / d.hp, '#7fd35a')}</div>`;
+        info = `<img class="por" src="assets/${d.icon}.png"><div class="pt"><b>${d.name}</b><small>${taskTxt(u)} · životy ${Math.ceil(u.hp)}/${maxHp(u)} · ${d.desc}</small>${barHtml(u.hp / maxHp(u), '#7fd35a')}</div>`;
       } else {
-        const hp = mils.reduce((a, u) => a + u.hp, 0), mx = mils.reduce((a, u) => a + UNIT[u.k].hp, 0), k0 = Object.keys(c).sort((a, b) => c[b] - c[a])[0];
+        const hp = mils.reduce((a, u) => a + u.hp, 0), mx = mils.reduce((a, u) => a + maxHp(u), 0), k0 = Object.keys(c).sort((a, b) => c[b] - c[a])[0];
         info = `<img class="por" src="assets/${UNIT[k0].icon}.png"><div class="pt"><b>Vojsko ×${mils.length}</b><small>${Object.keys(c).map(k => UNIT[k].name + ' ' + c[k]).join(' · ')} · ťukni na zem = pochod</small>${barHtml(hp / mx, '#7fd35a')}</div>`;
       }
     } else if (us.length === 1 && us[0].k === 'exp') {
@@ -274,9 +274,17 @@ function drawPanel() {
       const uq = b.uq || [];
       sub = `Obyvatelia ${pop(b.o)}/${cap(b.o)}` + (uq.length ? ` · v rade ${uq.map(k => UNIT[k].name).join(', ')}` + (b.wait ? ' · <span class=no>málo miesta!</span>' : '') : ' · ' + d.desc);
       if (uq.length) extra = barHtml((b.qt || 0) / UNIT[uq[0]].time, '#7fd35a');
-      if (mine) acts = d.trains.map(k => ['tu:' + k, icon(UNIT[k].icon), UNIT[k].name, costHtml(UNIT[k].cost), canPay(0, UNIT[k].cost) ? '' : 'poor'])
-        .concat(uq.length ? [['untu', '✕', 'Zrušiť', 'poslednú']] : [])
-        .concat([['rally', '⚑', 'Zhromaždisko', b.rally ? 'zmeniť' : 'nastaviť']]);
+      if (b.rs) { sub += ` · skúma: ${TECH[b.rs].name} ${Math.floor(b.rt / TECH[b.rs].time * 100)} %`; if (!uq.length) extra = barHtml(b.rt / TECH[b.rs].time, '#5ab0f2'); }
+      if (mine) {
+        acts = d.trains.map(k => ['tu:' + k, icon(UNIT[k].icon), UNIT[k].name, costHtml(UNIT[k].cost), canPay(0, UNIT[k].cost) ? '' : 'poor'])
+          .concat(uq.length ? [['untu', '✕', 'Zrušiť', 'poslednú']] : [])
+          .concat([['rally', '⚑', 'Zhromaždisko', b.rally ? 'zmeniť' : 'nastaviť']]);
+        if (b.rs) acts.push(['xtech', '✕', 'Zrušiť', TECH[b.rs].name]);
+        for (const id in TECH) if (TECH[id].b === b.type && !techDone(0, id) && !techBusy(0, id))
+          acts.push(['tech:' + id, '⚒', TECH[id].name, costHtml(TECH[id].cost), b.rs || plOf(0).age < TECH[id].age ? 'lock' : canPay(0, TECH[id].cost) ? '' : 'poor']);
+        const dn = Object.keys(TECH).filter(id => techDone(0, id) && TECH[id].b === b.type);
+        if (dn.length) sub += ' · hotové: ' + dn.map(id => TECH[id].name).join(', ');
+      }
     } else if (d.arrows) sub = `${d.desc} · šípy ${d.arrows}`;
     else if (b.type === 'farm') sub = `Obrábajú ${workers(b).length}/${d.slots} · ` + d.desc;
     else if (b.type === 'mill' && mine) {
