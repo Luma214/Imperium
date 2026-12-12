@@ -85,9 +85,12 @@ function setIdle(u) { u.prev = null; u.gk = null; u.hk = null; u.task = 'idle'; 
 // ---------- jeden osadník ----------
 function upUnit(u, dt) {
   u.moving = false; u.working = false;
+  if (u.gar) return;   // v centre mesta (zvon)
   if (u.k === 'exp') { expStep(u, dt); if (u.task !== 'move') return; }
   if (u.k && UNIT[u.k]) { milStep(u, dt); return; }
   if (u.task === 'treasure') { treasureStep(u, dt); return; }
+  if (u.task === 'repair') { repairStep(u, dt); return; }
+  if (u.task === 'garrison' && window.garStep) { garStep(u, dt); return; }
   if (u.task === 'move') {
     if (!u.path) { u.path = pathToPoint(u, u.tx, u.ty); if (!u.path) { setIdle(u); return; } }
     follow(u, dt);
@@ -172,12 +175,13 @@ function upUnit(u, dt) {
 }
 // ---------- nečinní sa rozostúpia (nestoja jeden v druhom) ----------
 function spread(dt) {
-  const idle = S.units.filter(u => u.task === 'idle' && !u.down);
+  // nečinní a stojaci vojaci (aj v boji) – nech sa neprekrývajú
+  const idle = S.units.filter(u => !u.down && !u.gar && (u.task === 'idle' || (isMil(u) && !u.moving)));
   if (!idle.length) return;
   for (const u of idle) {
     let px = 0, py = 0;
     for (const v of S.units) {
-      if (v === u || v.down) continue;
+      if (v === u || v.down || v.gar) continue;
       const dx = u.x - v.x, dy = u.y - v.y, d = Math.hypot(dx, dy);
       if (d >= .5) continue;
       if (d < .01) { const a = (u.id % 12) / 12 * 6.283; px += Math.cos(a) * .5; py += Math.sin(a) * .5; }
@@ -276,16 +280,7 @@ function trainUnit(o, b, k) {
   pay(o, d.cost); b.uq.push(k); return '';
 }
 function untrainUnit(o, b) { if (b && b.uq && b.uq.length) { const k = b.uq.pop(); if (!b.uq.length) b.qt = 0; refund(o, UNIT[k].cost); } }
-// vojenská jednotka (v0.6b: pohyb; boj príde v časti C)
-function milStep(u, dt) {
-  if (u.task === 'move') {
-    if (!u.path) { u.path = pathToPoint(u, u.tx, u.ty); if (!u.path) { u.task = 'idle'; return; } }
-    follow(u, dt);
-    if (!u.path.length) { u.task = 'idle'; u.path = null; }
-    return;
-  }
-  u.task = 'idle';
-}
+// milStep (boj vojakov) je v combat.js
 function train(o, b) {
   if (!b || b.done < 1) return 'Centrum ešte nie je hotové';
   if (pop(o) + b.q + queued(o) >= cap(o)) return 'Málo miesta – postav dom';
@@ -301,16 +296,20 @@ function cmdTarget(us, t) {
   for (const u of us) {
     u.path = null; u.pk = null; u.fail = 0; u.gk = null; u.trq = 0;
     if (t.tr) { u.task = 'treasure'; u.tgt = t.id; continue; }
-    if (u.k && UNIT[u.k]) {   // vojak: zatiaľ len dôjde k cieľu (boj v časti C)
+    if (u.k && UNIT[u.k]) {   // vojak: nepriateľa a divú zver napadne, inak dôjde k cieľu
+      if (isFoe(t, u.o) || (t.an && !t.dead && ANIMAL[t.an].wild)) { cmdAttack([u], t); continue; }
       const s = t.type ? BLD[t.type].s : 1; u.task = 'move'; u.path = null; u.prev = null;
       u.tx = t.type ? t.x + s / 2 : t.x + .5; u.ty = t.type ? t.y + s + .6 : t.y + 1.2; continue;
     }
     if (u.k === 'exp') {   // prieskumník: útok na zver, inak len dôjde k cieľu
       if (u.down) continue;
-      if (t.an && !t.dead && ANIMAL[t.an].wild) { u.task = 'attack'; u.tgt = t.id; u.at = 0; }
+      if ((t.an && !t.dead && ANIMAL[t.an].wild) || (isFoe(t, u.o) && !t.type)) { u.task = 'attack'; u.tgt = t.id; u.at = 0; u.man = 1; }
       else { const s = t.type ? BLD[t.type].s : 1; u.task = 'move'; u.tx = t.an ? t.x : t.x + s / 2; u.ty = t.an ? t.y + .8 : t.y + s + .5; }
       continue;
     }
+    if (isFoe(t, u.o)) continue;   // osadníci neútočia
+    // poškodená vlastná budova: oprava (potom sa vráti k práci)
+    if (t.type && t.o === u.o && t.done >= 1 && t.dmg > 0) { rememberWork(u); u.task = 'repair'; u.tgt = t.id; continue; }
     if (!t.t && t.done < 1) rememberWork(u); else u.prev = null;
     if (t.an) { u.task = 'gather'; u.tgt = t.id; u.ck = 'f'; u.hk = t.an; u.at = 0; }
     else if (t.t) { u.task = 'gather'; u.tgt = t.id; u.ck = NODE[t.t].k; }

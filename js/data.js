@@ -1,5 +1,5 @@
 // ===== Imperium: Zrod Ríše – dáta hry (ceny, budovy, suroviny, tituly) =====
-const VERZIA = '0.6b';
+const VERZIA = '0.6c';
 
 // Izometrická dlaždica 2:1
 const TW = 64, TH = 32;
@@ -51,28 +51,28 @@ const NODE = {
 const GATHER = { tree: 0.5, berry: 0.67, farm: 0.67, gold: 0.6, stone: 0.6, iron: 0.6, hunt: 0.84, herd: 2.0 };
 const FLOAT_N = 5;     // po koľkých kusoch vyletí „+5“ nad hlavou
 
-// Budovy. s = veľkosť v dlaždiciach, w = šírka obrázka voči základni
+// Budovy. s = veľkosť v dlaždiciach, w = šírka obrázka voči základni, hp = životy (v0.6c)
 const BLD = {
-  tc:       { name: 'Centrum mesta', s: 3, cost: { w: 275, s: 100 }, time: 60, imgs: ['towncenter'], icon: 'ic_tc', pop: 10, drop: true, w: 1.12,
+  tc:       { name: 'Centrum mesta', s: 3, hp: 3000, cost: { w: 275, s: 100 }, time: 60, imgs: ['towncenter'], icon: 'ic_tc', pop: 10, drop: true, w: 1.12,
               desc: 'Trénuje osadníkov a prijíma suroviny. +10 obyvateľov.' },
-  house:    { name: 'Dom', s: 2, cost: { w: 30 }, time: 10, imgs: ['house1', 'house2'], icon: 'ic_house', pop: 5, w: 1.1,
+  house:    { name: 'Dom', s: 2, hp: 800, cost: { w: 30 }, time: 10, imgs: ['house1', 'house2'], icon: 'ic_house', pop: 5, w: 1.1,
               desc: '+5 obyvateľov.' },
-  farm:     { name: 'Farma', s: 3, cost: { w: 150 }, time: 20, imgs: ['farm'], icon: 'ic_farm', walk: true, w: 1.05, slots: 5,
+  farm:     { name: 'Farma', s: 3, hp: 1000, cost: { w: 150 }, time: 20, imgs: ['farm'], icon: 'ic_farm', walk: true, w: 1.05, slots: 5,
               desc: 'Pšenica pre 5 osadníkov, nikdy sa neminie. Na jedlo ju zmelie mlyn.' },
-  mill:     { name: 'Mlyn', s: 3, cost: { w: 200, s: 50 }, time: 40, imgs: ['mill'], icon: 'ic_mill', w: 1.05, grind: 3,
+  mill:     { name: 'Mlyn', s: 3, hp: 1500, cost: { w: 200, s: 50 }, time: 40, imgs: ['mill'], icon: 'ic_mill', w: 1.05, grind: 3,
               desc: 'Melie pšenicu z fariem na chlieb (jedlo) – 3 za sekundu.' },
-  pen:      { name: 'Ohrada', s: 3, cost: { w: 200 }, time: 30, imgs: ['pen'], icon: 'ic_pen', w: 1.05, fatten: 10,
+  pen:      { name: 'Ohrada', s: 3, hp: 1000, cost: { w: 200 }, time: 30, imgs: ['pen'], icon: 'ic_pen', w: 1.05, fatten: 10,
               desc: 'Trénuje ovce a kravy. Pri ohrade priberajú rýchlejšie (naraz 10 zvierat).' },
   // age = od ktorého veku sa dá stavať, lock = príde v ďalšej časti
   // trains = ktoré jednotky trénuje (UNIT nižšie)
-  barracks: { name: 'Kasárne', s: 3, age: 2, cost: { w: 200 }, time: 50, imgs: ['barracks'], icon: 'barracks', w: 1.1, trains: ['pike', 'archer'],
+  barracks: { name: 'Kasárne', s: 3, hp: 2000, age: 2, cost: { w: 200 }, time: 50, imgs: ['barracks'], icon: 'barracks', w: 1.1, trains: ['pike', 'archer'],
               desc: 'Trénuje pešiakov a lukostrelcov.' },
-  stable:   { name: 'Stajne', s: 3, age: 2, cost: { w: 250 }, time: 50, imgs: ['stable'], icon: 'stable', w: 1.1, trains: ['cav'],
+  stable:   { name: 'Stajne', s: 3, hp: 2000, age: 2, cost: { w: 250 }, time: 50, imgs: ['stable'], icon: 'stable', w: 1.1, trains: ['cav'],
               desc: 'Trénuje jazdcov.' },
-  market:   { name: 'Trh', s: 3, cost: { w: 350 }, time: 45, imgs: ['market'], icon: 'market', w: 1.1,
+  market:   { name: 'Trh', s: 3, hp: 1500, cost: { w: 350 }, time: 45, imgs: ['market'], icon: 'market', w: 1.1,
               desc: 'Výmena surovín za zlato a hospodárske vylepšenia.' },
-  tower_wood:  { name: 'Drevená veža', s: 1, age: 2, lock: 'v0.6d', imgs: ['tower_wood'], w: 1.3 },
-  tower_stone: { name: 'Kamenná veža', s: 2, lock: 'v0.8', imgs: ['tower_stone'], w: 0.8 }
+  tower_wood:  { name: 'Drevená veža', s: 1, hp: 1000, age: 2, lock: 'v0.6d', imgs: ['tower_wood'], w: 1.3 },
+  tower_stone: { name: 'Kamenná veža', s: 2, hp: 2000, lock: 'v0.8', imgs: ['tower_stone'], w: 0.8 }
 };
 // Veľkosti mapy (dlaždice na stranu)
 const MAP_SIZES = [[64, 'Malá'], [96, 'Stredná'], [144, 'Veľká'], [216, 'Obrovská']];
@@ -130,12 +130,13 @@ const UNIT = {
             dmg: 10, range: 1, rof: 1.5, bonus: { cav: 3, bld: 2 }, h: 44, dead: 64,
             pose: { stand: [.65, .28], walk: [.85, .33], attack: [1, .22] }, desc: 'Silný proti jazde a budovám.' },
   archer: { name: 'Lukostrelec', b: 'barracks', icon: 'ic_archer', cost: { f: 50, w: 40, i: 10 }, time: 20, pop: 1, hp: 90, speed: 1.5, los: 8,
-            dmg: 12, range: 6, rof: 2, bonus: { pike: 2 }, h: 42, dead: 58,
+            dmg: 12, range: 6, rof: 2, bonus: { pike: 2, bld: .5 }, h: 42, dead: 58,
             pose: { stand: [.92, .33], walk: [.92, .42], attack: [.71, .4] }, desc: 'Strieľa zďaleka, silný proti pešiakom.' },
   cav:    { name: 'Jazdec', b: 'stable', icon: 'ic_cav', cost: { f: 100, g: 50, i: 40 }, time: 30, pop: 2, hp: 280, speed: 2.6, los: 8,
             dmg: 18, range: 1.2, rof: 1.5, bonus: { archer: 2, vil: 2 }, h: 62, dead: 84,
             pose: { stand: [1, .55], walk: [1, .6], attack: [.9, .6] }, desc: 'Rýchly, silný proti lukostrelcom a osadníkom.' }
 };
+const REPAIR = 2;   // oprava trvá 2× dlhšie ako stavba, je zadarmo
 const UQ_MAX = 5;   // rad v kasárňach a stajniach
 const isVil = u => !u.k;                       // osadník nemá druh
 const isMil = u => !!(u.k && UNIT[u.k]);       // vojenská jednotka
@@ -149,7 +150,7 @@ const titleOf = l => TITLES[Math.min(TITLES.length - 1, Math.floor(l / 3))] + ' 
 // XP za činy
 const CORPSE = 30;   // padlý osadník leží 30 s (posledné 4 s mizne)
 
-const XP = { res: 0.1, build: 10, vil: 5, win: 200, treasure: 25, guard: 5 };
+const XP = { res: 0.1, build: 10, vil: 5, win: 200, treasure: 25, guard: 5, kill: 2, raze: 10 };
 
 // Zoznam všetkých obrázkov v assets/
 const ASSETS = [

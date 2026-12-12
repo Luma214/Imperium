@@ -41,7 +41,7 @@ function drawMini() {
   const px = (S.mw + S.mh) / MM.W;   // koľko dlaždíc je 1 bod
   for (const b of S.blds) if (b.o === 0 || seen(b.x + 1, b.y + 1)) { const s = BLD[b.type].s; X.fillStyle = S.pl[b.o].col; X.fillRect(b.x - px * .5, b.y - px * .5, Math.max(s, px * 2.5) , Math.max(s, px * 2.5)); }
   const us = Math.max(1, px * 1.6);
-  for (const u of S.units) if (!u.down && (u.o === 0 || visible(u.x, u.y))) { X.fillStyle = S.pl[u.o].col; X.fillRect(u.x - us / 2, u.y - us / 2, us, us); }
+  for (const u of S.units) if (!u.down && !u.gar && (u.o === 0 || visible(u.x, u.y))) { X.fillStyle = S.pl[u.o].col; X.fillRect(u.x - us / 2, u.y - us / 2, us, us); }
   X.fillStyle = '#c8a26a'; for (const a of S.anim) if (!a.dead && a.o < 0 && visible(a.x, a.y)) X.fillRect(a.x - us / 3, a.y - us / 3, us * .66, us * .66);
   X.fillStyle = '#ffd84a'; for (const t of S.tr) if (seen(t.x, t.y)) X.fillRect(t.x - us / 2, t.y - us / 2, us, us);
   // hmla vojny

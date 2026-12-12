@@ -54,12 +54,13 @@ function drawBld(b) {
     ctx.drawImage(im, 0, im.height * (1 - p), im.width, im.height * p, x0, sy - hh, im.dw, hh);
   } else ctx.drawImage(im, x0, y0, im.dw, im.dh);
   // vlajka hráča
-  if (b.done >= 1 && d.s > 1 && !d.walk) flag(sx + im.dw * .02, y0 + im.dh * (b.type === 'tc' ? .06 : .1), S.pl[b.o].col);
+  if (b.done >= 1 && (d.s > 1 || d.arrows) && !d.walk) flag(sx + im.dw * .02, y0 + im.dh * (b.type === 'tc' ? .06 : .1), S.pl[b.o].col);
   HIT.push({ o: b, x0, y0, x1: x0 + im.dw, y1: sy });
   if (b.done < 1) bar(sx, y0 - 4, Math.min(60, im.dw * .5), b.done);
   else if (b.q > 0) bar(sx, y0 - 4, 50, b.qt / VIL.time, '#7fd35a');
   else if (b.pq && b.pq.length) bar(sx, y0 - 4, 50, b.qt / ANIMAL[b.pq[0]].time, '#7fd35a');
   else if (b.uq && b.uq.length) bar(sx, y0 - 4, 50, (b.qt || 0) / UNIT[b.uq[0]].time, '#7fd35a');
+  if (b.dmg > 0 && b.done >= 1) bar(sx, y0 - 18, Math.min(60, Math.max(30, im.dw * .5)), bldHp(b) / bldMax(b), b.o === 0 ? '#7fd35a' : '#d84a3a');
   if (b.rs && b.done >= 1) bar(sx, y0 - 11, 50, b.rt / (b.rs === 'age' ? AGE_UP[plOf(b.o).age + 1].time : TECH[b.rs].time), '#5ab0f2');
 }
 function flag(x, y, col) {
@@ -79,6 +80,7 @@ function drawFarm(b) {   // farma je plochá – kreslí sa pod všetko
   ctx.strokeStyle = S.pl[b.o].col; ctx.globalAlpha = .55; ctx.lineWidth = 1.5; diamond(b.x + .08, b.y + .08, s - .16, s - .16); ctx.stroke(); ctx.globalAlpha = 1;
   HIT.push({ o: b, x0: sx - im.dw / 2, y0: sy - im.dh / 2, x1: sx + im.dw / 2, y1: sy + im.dh / 2 });
   if (b.done < 1) bar(sx, sy - 8, 40, b.done);
+  else if (b.dmg > 0) bar(sx, sy - 8, 40, bldHp(b) / bldMax(b), b.o === 0 ? '#7fd35a' : '#d84a3a');
 }
 
 const VH_PX = 40;    // výška osadníka v bodoch
@@ -88,7 +90,9 @@ const STEP_LEN = .5;   // dĺžka kroku v dlaždiciach
 // vojak: stojí / kráča (striedanie 2 obrázkov) / útočí; výška podľa pózy (obrázky majú rôznu mierku)
 function drawMil(u, selected) {
   const d = UNIT[u.k], sx = isoX(u.x, u.y), sy = isoY(u.x, u.y) + 2;
-  const pose = u.working ? 'attack' : u.moving ? (Math.floor(((u.wp || 0) / (u.k === 'cav' ? .7 : .45))) % 2 ? 'walk' : 'stand') : 'stand';
+  // útok: lukostrelec mieri stále, pešiak a jazdec sa rozmachujú okolo úderu
+  const atk = u.working && (u.k === 'archer' || S.time - (u.hitT || -9) < .35 || (u.at || 0) > d.rof - .25);
+  const pose = atk ? 'attack' : u.moving ? (Math.floor(((u.wp || 0) / (u.k === 'cav' ? .7 : .45))) % 2 ? 'walk' : 'stand') : 'stand';
   const base = IMG[u.k + '_' + pose]; if (!base) return;
   const [fr, fx] = d.pose[pose], ih = d.h / fr, im = unitSpr(u.k + '_' + pose, u.o, Math.round(base.width * ih / base.height)); if (!im) return;
   const rw = u.k === 'cav' ? 20 : 10;
@@ -251,7 +255,7 @@ function draw() {
   for (const n of S.nodes) if (n.x >= x0 && n.x <= x1 && n.y >= y0 && n.y <= y1 && onScr(n.x + .5, n.y + .5) && seen(n.x, n.y)) list.push([n.x + n.y + 1, 0, n]);
   for (const b of S.blds) if (!BLD[b.type].walk) { const s = BLD[b.type].s; if (onScr(b.x + s / 2, b.y + s / 2) && (b.o === 0 || seen(b.x + s / 2, b.y + s / 2))) list.push([b.x + b.y + s, 1, b]); }
   const selU = new Set(UI.sel.units);
-  for (const u of S.units) if (onScr(u.x, u.y) && !u.down && (u.o === 0 || visible(u.x, u.y))) list.push([u.x + u.y, 2, u]);
+  for (const u of S.units) if (onScr(u.x, u.y) && !u.down && !u.gar && (u.o === 0 || visible(u.x, u.y))) list.push([u.x + u.y, 2, u]);
   for (const a of S.anim) if (onScr(a.x, a.y) && (a.o === 0 || visible(a.x, a.y))) list.push([a.x + a.y - (a.dead ? .3 : 0), 3, a]);
   for (const t of S.tr) if (onScr(t.x, t.y) && seen(t.x, t.y)) list.push([t.x + t.y - .2, 4, t]);
   if (S.dead) for (const c of S.dead) if (onScr(c.x, c.y) && (c.o === 0 || visible(c.x, c.y))) list.push([c.x + c.y - .4, 5, c]);

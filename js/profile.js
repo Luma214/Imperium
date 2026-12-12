@@ -68,6 +68,8 @@ window.gameEvent = (type, d) => {
   else if (type === 'guard' && d.o === 0) { addXP(XP.guard); }
   else if (type === 'age' && d.o === 0) { T.age = Math.max(T.age || 1, d.age); addXP(100); }
   else if (type === 'tech' && d.o === 0) { addXP(15); }
+  else if (type === 'kill' && d.o === 0 && d.vo !== 0) { T.kills = (T.kills || 0) + 1; addXP(XP.kill); }
+  else if (type === 'razed' && d.o === 0 && d.vo !== 0) { T.razed = (T.razed || 0) + 1; addXP(XP.raze); }
   else if (type === 'start') { T.games++; }
 };
 

@@ -16,8 +16,8 @@ function reveal(cx, cy, r) {
 function fogUpdate() {
   if (!FOG) return;
   VIS.fill(0);
-  for (const u of S.units) if (u.o === 0 && !u.down) reveal(u.x, u.y, losOf(u));
-  for (const b of S.blds) if (b.o === 0) { const s = BLD[b.type].s; reveal(b.x + s / 2, b.y + s / 2, (b.type === 'tc' ? LOS.tc : LOS.bld) * (b.done >= 1 ? 1 : .6) + s / 2); }
+  for (const u of S.units) if (u.o === 0 && !u.down && !u.gar) reveal(u.x, u.y, losOf(u));
+  for (const b of S.blds) if (b.o === 0) { const s = BLD[b.type].s; reveal(b.x + s / 2, b.y + s / 2, (b.type === 'tc' ? LOS.tc : BLD[b.type].los || LOS.bld) * (b.done >= 1 ? 1 : .6) + s / 2); }
   for (const a of S.anim) if (a.o === 0 && !a.dead) reveal(a.x, a.y, 3);
   if (window.fogPaint) fogPaint();
 }
@@ -74,12 +74,13 @@ function takeTreasure(u, t) {
 const maxHp = u => u.k === 'exp' ? EXP.hp : u.k ? UNIT[u.k].hp : VIL.hp;
 const losOf = u => u.k === 'exp' ? EXP.los : u.k ? UNIT[u.k].los : LOS.vil;
 function damageUnit(u, dmg, from) {
-  if (u.down) return;
+  if (u.down || u.gar || !BYID.has(u.id)) return;
   u.hp -= dmg; u.hurt = S.time;
-  // prieskumník sa bráni sám, ak práve nič nerobí
+  alarm(u.o, from);
+  // prieskumník sa bráni sám, ak práve nič nerobí (nie proti budove)
   // bot: bráni sa aj pri prieskume (nie pri ústupe)
-  if (u.k === 'exp' && from && (u.task === 'idle' || u.task === 'treasure' || (u.o !== 0 && u.task === 'move' && !u.ret))) { u.task = 'attack'; u.tgt = from.id; u.path = null; u.pk = null; }
-  if (u.hp > 0) return;
+  if (u.k === 'exp' && from && !from.type && from.o !== u.o && (u.task === 'idle' || u.task === 'treasure' || (u.o !== 0 && u.task === 'move' && !u.ret))) { u.task = 'attack'; u.tgt = from.id; u.man = 0; u.path = null; u.pk = null; }
+  if (u.hp > 0) { retaliate(u, from); return; }
   if (u.k === 'exp') {
     u.hp = 0; u.down = EXP.revive; u.task = 'idle'; u.path = null;
     if (u.o === 0) msg('Prieskumník padol – vráti sa do centra o ' + EXP.revive + ' s');
@@ -89,16 +90,18 @@ function damageUnit(u, dmg, from) {
   BYID.delete(u.id);
   // telo ostane chvíľu ležať (v0.6)
   (S.dead || (S.dead = [])).push({ k: u.k || 'vil', o: u.o, x: u.x, y: u.y, dir: u.dir || 1, t: S.time });
-  if (u.o === 0) msg('Osadník padol!');
+  if (u.o === 0) { S.stats.lost = (S.stats.lost || 0) + 1; msg(nameOf(u) + ' padol!'); }
+  else if (from && from.o === 0) S.stats.kills = (S.stats.kills || 0) + 1;
+  ev('kill', { o: from && from.o !== undefined ? from.o : -1, vo: u.o, k: u.k || 'vil' });
 }
 // strážca pokladu: napadne každého pri poklade, prenasleduje len kúsok
 function guardStep(a, d, dt) {
   const t = a.trs ? BYID.get(a.trs) : null, px = t ? t.x : a.hx, py = t ? t.y : a.hy;
   let u = a.tg ? BYID.get(a.tg) : null;
-  if (u && (u.down || u.task === undefined || D(u.x, u.y, px, py) > GUARD.leash)) { u = null; a.tg = 0; }
+  if (u && (u.down || u.gar || u.task === undefined || D(u.x, u.y, px, py) > GUARD.leash)) { u = null; a.tg = 0; }
   if (!u && t) {
     let bd = GUARD.aggro;
-    for (const v of S.units) if (!v.down) { const dd = D(v.x, v.y, px, py); if (dd < bd) { bd = dd; u = v; } }
+    for (const v of S.units) if (!v.down && !v.gar) { const dd = D(v.x, v.y, px, py); if (dd < bd) { bd = dd; u = v; } }
     if (u) a.tg = u.id;
   }
   a.atk = false;
@@ -138,6 +141,7 @@ function expStep(u, dt) {
   if (u.hp < EXP.hp && S.time - (u.hurt || -99) > 6) u.hp = Math.min(EXP.hp, u.hp + EXP.regen * dt);
   if (u.task === 'attack') {
     const a = BYID.get(u.tgt);
+    if (a && !a.an && alive(a)) { fight(u, EXP, dt); return; }   // nepriateľská jednotka (v0.6c)
     if (!a || !a.an || a.dead) { // po boji pokračuje k pokladu, ak nejaký zbiera
       const t = u.trq ? BYID.get(u.trq) : null;
       if (t) { u.task = 'treasure'; u.tgt = t.id; u.path = null; u.pk = null; } else setIdle(u);
@@ -168,7 +172,8 @@ function treasureStep(u, dt) {
   if (chase(u, t.x, t.y, 1.1, dt)) return;
   const g = guardsOf(t);
   if (g.length) {
-    if (u.k === 'exp') { g.sort((p, q) => D(p.x, p.y, u.x, u.y) - D(q.x, q.y, u.x, u.y)); u.trq = t.id; u.task = 'attack'; u.tgt = g[0].id; }
+    // prieskumník a vojaci bojujú so strážcami, osadník čaká
+    if (u.k === 'exp' || isMil(u)) { g.sort((p, q) => D(p.x, p.y, u.x, u.y) - D(q.x, q.y, u.x, u.y)); u.trq = t.id; u.task = 'attack'; u.tgt = g[0].id; u.man = 1; }
     return;
   }
   u.trq = 0; takeTreasure(u, t); setIdle(u);

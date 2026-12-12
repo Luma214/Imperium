@@ -55,7 +55,7 @@ function step(dt) {
   S.time += dt;
   for (const u of S.units) upUnit(u, dt);
   if (S.dead && S.dead.length && S.time - S.dead[0].t > CORPSE) S.dead = S.dead.filter(c => S.time - c.t <= CORPSE);
-  spread(dt); upBlds(dt); upPens(dt); upAnimals(dt); upTech(dt); upMills(dt);
+  spread(dt); upBlds(dt); if (window.upDefense) upDefense(dt); upPens(dt); upAnimals(dt); upTech(dt); upMills(dt);
   if ((fogT += dt) > .25) { fogT = 0; fogUpdate(); }
   // každý bot rozmýšľa tak často, ako mu dovolí obtiažnosť
   S.pl.forEach((p, o) => { if (!p.bot) return; p.bt = (p.bt || 0) + dt; if (p.bt >= DIFF[p.diff == null ? 1 : p.diff].think) { p.bt = 0; bot(o); } });
